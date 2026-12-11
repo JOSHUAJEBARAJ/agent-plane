@@ -195,6 +195,13 @@ func main() {
 		os.Exit(1)
 	}
 
+	if len(os.Args) < 2 {
+		fmt.Println("Usage: agent-plane <prompt>")
+		os.Exit(1)
+	}
+
+	prompt := strings.Join(os.Args[1:], " ")
+
 	// Register available tools
 
 	registry := map[string]RegisteredTool{
@@ -252,7 +259,7 @@ func main() {
 	messages := []Message{
 		{
 			Role:    "user",
-			Content: "What is the current time?",
+			Content: prompt,
 		},
 	}
 
