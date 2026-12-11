@@ -36,17 +36,12 @@ func chat(
 	baseURL string,
 	apiKey string,
 	model string,
-	prompt string,
+	message []Message,
 ) (string, error) {
 	// 1. Construct ChatRequest
 	chatReq := ChatRequest{
-		Model: model,
-		Messages: []Message{
-			{
-				Role:    "user",
-				Content: prompt,
-			},
-		},
+		Model:    model,
+		Messages: message,
 	}
 
 	// 2. Marshal into JSON
@@ -116,12 +111,18 @@ func main() {
 		fmt.Println("Missing required LLM configuration")
 		os.Exit(1)
 	}
+	messages := []Message{
+		{
+			Role:    "user",
+			Content: "My name is Joshua",
+		},
+	}
 
 	response, err := chat(
 		baseURL,
 		apiKey,
 		model,
-		"What is Kubernetes? Explain in two sentences.",
+		messages,
 	)
 
 	if err != nil {
@@ -129,6 +130,24 @@ func main() {
 		return
 	}
 
+	fmt.Println(response)
+	messages = append(messages, Message{
+		Role:    "assistant",
+		Content: response,
+	})
+
+	// Add the next user question
+	messages = append(messages, Message{
+		Role:    "user",
+		Content: "What is my name?",
+	})
+
+	// Make the second LLM call
+	response, err = chat(baseURL, apiKey, model, messages)
+	if err != nil {
+		fmt.Println("Error:", err)
+		return
+	}
 	fmt.Println(response)
 
 }
