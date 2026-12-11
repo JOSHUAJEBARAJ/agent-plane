@@ -57,12 +57,20 @@ func (s *SandboxManager) CreateSandbox(
 	ctx context.Context,
 	name string,
 ) (string, error) {
-
+	pidsLimit := int64(100)
 	resp, err := s.docker.ContainerCreate(
 		ctx,
 		client.ContainerCreateOptions{
 			Name:  name,
 			Image: "ubuntu:24.04",
+			HostConfig: &container.HostConfig{
+				Resources: container.Resources{
+					Memory:     512 * 1024 * 1024,
+					NanoCPUs:   1_000_000_000,
+					PidsLimit:  &pidsLimit,
+					MemorySwap: 512 * 1024 * 1024,
+				},
+			},
 			Config: &container.Config{
 				Cmd: []string{"sleep", "infinity"},
 			},
@@ -339,10 +347,10 @@ func main() {
 
 	fmt.Println("File content:", content)
 
-	err = manager.RemoveSandbox(ctx, id)
-	if err != nil {
-		log.Fatal(err)
-	}
+	// err = manager.RemoveSandbox(ctx, id)
+	// if err != nil {
+	// 	log.Fatal(err)
+	// }
 
 	fmt.Println("Sandbox removed:", id)
 }
