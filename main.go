@@ -90,6 +90,27 @@ func getCurrentTime(arguments string) (string, error) {
 	return time.Now().Format(time.RFC3339), nil
 }
 
+type AddArguments struct {
+	A *int `json:"a"`
+	B *int `json:"b"`
+}
+
+func add(arguments string) (string, error) {
+	var args AddArguments
+	err := json.Unmarshal([]byte(arguments), &args)
+	if err != nil {
+		return "", err
+	}
+	if args.A == nil || args.B == nil {
+		return "", fmt.Errorf("both a and b are required")
+	}
+
+	result := *args.A + *args.B
+
+	return fmt.Sprintf("%d", result), nil
+
+}
+
 // LLM API client
 
 func chat(
@@ -190,6 +211,30 @@ func main() {
 				},
 			},
 			Handler: getCurrentTime,
+		},
+		"add": {
+			Definition: Tool{
+				Type: "function",
+				Function: Function{
+					Name:        "add",
+					Description: "Adds two integers",
+					Parameters: Parameters{
+						Type: "object",
+						Properties: map[string]Property{
+							"a": {
+								Type:        "integer",
+								Description: "First number",
+							},
+							"b": {
+								Type:        "integer",
+								Description: "Second number",
+							},
+						},
+						Required: []string{"a", "b"},
+					},
+				},
+			},
+			Handler: add,
 		},
 	}
 
