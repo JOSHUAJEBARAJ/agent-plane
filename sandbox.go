@@ -347,10 +347,18 @@ func run() error {
 
 	fmt.Println("File content:", content)
 
-	err = manager.RemoveSandbox(ctx, id)
-	if err != nil {
-		log.Fatal(err)
-	}
+	defer func() {
+		cleanupCtx, cancel := context.WithTimeout(
+			context.Background(),
+			10*time.Second,
+		)
+		defer cancel()
+
+		err := manager.RemoveSandbox(cleanupCtx, id)
+		if err != nil {
+			log.Printf("Sandbox cleanup failed: %v", err)
+		}
+	}()
 
 	return nil
 
