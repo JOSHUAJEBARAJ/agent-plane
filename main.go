@@ -11,6 +11,8 @@ import (
 	"time"
 )
 
+// Message and LLM API structs
+
 type Message struct {
 	Role       string     `json:"role"`
 	Content    string     `json:"content"`
@@ -23,6 +25,20 @@ type ChatRequest struct {
 	Messages []Message `json:"messages"`
 	Tools    []Tool    `json:"tools,omitempty"`
 }
+
+type ChatResponse struct {
+	ID      string   `json:"id"`
+	Model   string   `json:"model"`
+	Choices []Choice `json:"choices"`
+}
+
+type Choice struct {
+	Index        int     `json:"index"`
+	Message      Message `json:"message"`
+	FinishReason string  `json:"finish_reason"`
+}
+
+// Tool definition structs
 
 type Tool struct {
 	Type     string   `json:"type"`
@@ -45,21 +61,8 @@ type Property struct {
 	Type        string `json:"type"`
 	Description string `json:"description"`
 }
-type ChatResponse struct {
-	Id      string   `json:"id"`
-	Model   string   `json:"model"`
-	Choices []Choice `json:"choices"`
-}
 
-type Choice struct {
-	Index        int     `json:"index"`
-	Message      Message `json:"message"`
-	FinishReason string  `json:"finish_reason"`
-}
-
-func getCurrentTime() string {
-	return time.Now().Format(time.RFC3339)
-}
+// Tool call structs
 
 type ToolCall struct {
 	ID       string       `json:"id"`
@@ -72,101 +75,134 @@ type FunctionCall struct {
 	Arguments string `json:"arguments"`
 }
 
+// Tool registry
+
+type ToolHandler func(arguments string) (string, error)
+
+type RegisteredTool struct {
+	Definition Tool
+	Handler    ToolHandler
+}
+
+// Tool implementation
+
+func getCurrentTime(arguments string) (string, error) {
+	return time.Now().Format(time.RFC3339), nil
+}
+
+// LLM API client
+
 func chat(
 	baseURL string,
 	apiKey string,
 	model string,
-	message []Message,
+	messages []Message,
 	tools []Tool,
 ) (Message, error) {
-	// 1. Construct ChatRequest
+
 	chatReq := ChatRequest{
 		Model:    model,
-		Messages: message,
+		Messages: messages,
 		Tools:    tools,
 	}
-
-	// 2. Marshal into JSON
 
 	data, err := json.Marshal(chatReq)
 	if err != nil {
 		return Message{}, err
 	}
 
-	// 3. Construct HTTP POST request
-	endpoint := strings.TrimRight(baseURL, "/") + "/chat/completions"
-	req, err := http.NewRequest("POST", endpoint, bytes.NewReader(data))
+	endpoint := strings.TrimRight(baseURL, "/") +
+		"/chat/completions"
+
+	req, err := http.NewRequest(
+		"POST",
+		endpoint,
+		bytes.NewReader(data),
+	)
 	if err != nil {
 		return Message{}, err
 	}
 
-	// 4. Set headers
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+apiKey)
 
-	// 5. Send HTTP request
 	client := &http.Client{
 		Timeout: 30 * time.Second,
 	}
+
 	resp, err := client.Do(req)
 	if err != nil {
 		return Message{}, err
 	}
 	defer resp.Body.Close()
 
-	// 6. Validate status code
 	if resp.StatusCode != http.StatusOK {
 		body, err := io.ReadAll(resp.Body)
 		if err != nil {
-			return Message{}, fmt.Errorf("read error response: %w", err)
+			return Message{}, err
 		}
+
 		return Message{}, fmt.Errorf(
-			"LLM API returned statuscode : %d and status: %s",
-			resp.StatusCode, string(body),
+			"LLM API returned status %d: %s",
+			resp.StatusCode,
+			string(body),
 		)
 	}
 
-	// 7. Decode response
-
 	var chatResponse ChatResponse
+
 	err = json.NewDecoder(resp.Body).Decode(&chatResponse)
 	if err != nil {
 		return Message{}, err
 	}
 
-	// 8. Validate choices
 	if len(chatResponse.Choices) == 0 {
 		return Message{}, fmt.Errorf("LLM returned no choices")
 	}
 
 	return chatResponse.Choices[0].Message, nil
-
-	// 9. Return generated content
 }
 
 func main() {
 	baseURL := os.Getenv("LLM_BASE_URL")
 	apiKey := os.Getenv("LLM_API_KEY")
 	model := os.Getenv("LLM_MODEL")
-	tools := []Tool{
-		{
-			Type: "function",
-			Function: Function{
-				Name:        "get_current_time",
-				Description: "Returns the current system time",
-				Parameters: Parameters{
-					Type:       "object",
-					Properties: map[string]Property{},
-					Required:   []string{},
-				},
-			},
-		},
-	}
 
 	if baseURL == "" || apiKey == "" || model == "" {
 		fmt.Println("Missing required LLM configuration")
 		os.Exit(1)
 	}
+
+	// Register available tools
+
+	registry := map[string]RegisteredTool{
+		"get_current_time": {
+			Definition: Tool{
+				Type: "function",
+				Function: Function{
+					Name:        "get_current_time",
+					Description: "Returns the current system time",
+					Parameters: Parameters{
+						Type:       "object",
+						Properties: map[string]Property{},
+						Required:   []string{},
+					},
+				},
+			},
+			Handler: getCurrentTime,
+		},
+	}
+
+	// Extract tool definitions from the registry
+
+	tools := []Tool{}
+
+	for _, registeredTool := range registry {
+		tools = append(tools, registeredTool.Definition)
+	}
+
+	// Initialize conversation
+
 	messages := []Message{
 		{
 			Role:    "user",
@@ -174,33 +210,62 @@ func main() {
 		},
 	}
 
+	// Agent execution loop
+
 	maxIterations := 10
 
 	for i := 0; i < maxIterations; i++ {
 		fmt.Printf("Agent iteration: %d\n", i+1)
 
-		response, err := chat(baseURL, apiKey, model, messages, tools)
+		response, err := chat(
+			baseURL,
+			apiKey,
+			model,
+			messages,
+			tools,
+		)
+
 		if err != nil {
 			fmt.Println("Error:", err)
 			return
 		}
+
+		// Store assistant response
+
+		messages = append(messages, response)
+
+		// Check termination condition
 
 		if len(response.ToolCalls) == 0 {
 			fmt.Println("Final response:", response.Content)
 			return
 		}
 
-		messages = append(messages, response)
+		// Execute requested tools
 
 		for _, toolCall := range response.ToolCalls {
 			var result string
 
-			switch toolCall.Function.Name {
-			case "get_current_time":
-				result = getCurrentTime()
-			default:
+			registeredTool, exists := registry[toolCall.Function.Name]
+
+			if !exists {
 				result = "Error: unknown tool"
+			} else {
+				output, err := registeredTool.Handler(
+					toolCall.Function.Arguments,
+				)
+
+				if err != nil {
+					result = "Error: " + err.Error()
+				} else {
+					result = output
+				}
 			}
+
+			fmt.Println("Tool:", toolCall.Function.Name)
+			fmt.Println("Result:", result)
+
+			// Append tool result
 
 			messages = append(messages, Message{
 				Role:       "tool",
