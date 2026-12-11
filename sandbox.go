@@ -481,7 +481,7 @@ func run() error {
 
 }
 
-func main() {
+func sandBoxMain() {
 
 	if err := run(); err != nil {
 		log.Fatal(err)
