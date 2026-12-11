@@ -73,6 +73,9 @@ func (s *SandboxManager) CreateSandbox(
 			},
 			Config: &container.Config{
 				Cmd: []string{"sleep", "infinity"},
+				Labels: map[string]string{
+					"agentplane.managed": "true",
+				},
 			},
 		},
 	)
