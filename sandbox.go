@@ -8,11 +8,13 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net/netip"
 	"path"
 	"time"
 
 	"github.com/moby/moby/api/pkg/stdcopy"
 	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
 )
 
@@ -64,6 +66,14 @@ func (s *SandboxManager) CreateSandbox(
 			Name:  name,
 			Image: "ubuntu:24.04",
 			HostConfig: &container.HostConfig{
+				PortBindings: network.PortMap{
+					network.MustParsePort("8080/tcp"): []network.PortBinding{
+						{
+							HostIP:   netip.MustParseAddr("127.0.0.1"),
+							HostPort: "",
+						},
+					},
+				},
 				Resources: container.Resources{
 					Memory:     512 * 1024 * 1024,
 					NanoCPUs:   1_000_000_000,
@@ -72,6 +82,9 @@ func (s *SandboxManager) CreateSandbox(
 				},
 			},
 			Config: &container.Config{
+				ExposedPorts: network.PortSet{
+					network.MustParsePort("8080/tcp"): {},
+				},
 				Cmd: []string{"sleep", "infinity"},
 				Labels: map[string]string{
 					"agentplane.managed": "true",
@@ -310,6 +323,23 @@ func (s *SandboxManager) ReadFile(
 
 }
 
+// Get the sandbox port
+
+func (s *SandboxManager) GetSandboxPort(ctx context.Context, id string) (string, error) {
+	resp, err := s.docker.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
+	if err != nil {
+		return "", fmt.Errorf("Inspect sandbox %w", err)
+	}
+	ports := resp.Container.NetworkSettings.Ports
+
+	bindings := ports[network.MustParsePort("8080/tcp")]
+	if len(bindings) == 0 {
+		return "", fmt.Errorf("no port binding found")
+	}
+
+	return bindings[0].HostPort, nil
+}
+
 func run() error {
 	cli, err := NewClient()
 	if err != nil {
@@ -329,27 +359,32 @@ func run() error {
 
 	fmt.Println("Sandbox provisioned:", id)
 
-	err = manager.WriteFile(
-		ctx,
-		id,
-		"/tmp/hello.txt",
-		"Hello from AgentPlane",
-	)
+	// err = manager.WriteFile(
+	// 	ctx,
+	// 	id,
+	// 	"/tmp/hello.txt",
+	// 	"Hello from AgentPlane",
+	// )
+	// if err != nil {
+	// 	return err
+	// }
+
+	// content, err := manager.ReadFile(
+	// 	ctx,
+	// 	id,
+	// 	"/tmp/hello.txt",
+	// )
+	// if err != nil {
+	// 	return err
+	// }
+
+	// fmt.Println("File content:", content)
+
+	ports, err := manager.GetSandboxPort(ctx, id)
 	if err != nil {
 		return err
 	}
-
-	content, err := manager.ReadFile(
-		ctx,
-		id,
-		"/tmp/hello.txt",
-	)
-	if err != nil {
-		return err
-	}
-
-	fmt.Println("File content:", content)
-
+	fmt.Println(ports)
 	defer func() {
 		cleanupCtx, cancel := context.WithTimeout(
 			context.Background(),
