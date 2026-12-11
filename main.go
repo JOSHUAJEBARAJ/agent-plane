@@ -368,6 +368,29 @@ func main() {
 		},
 		Handler: NewListFilesHandler(manager, sandboxID),
 	}
+	registry["start_background_command"] = RegisteredTool{
+		Definition: Tool{
+			Type: "function",
+			Function: Function{
+				Name:        "start_background_command",
+				Description: "Start a long-running command inside the sandbox without waiting for it to finish",
+				Parameters: Parameters{
+					Type: "object",
+					Properties: map[string]Property{
+						"cmd": {
+							Type:        "array",
+							Description: "Command and its arguments",
+							Items: &Property{
+								Type: "string",
+							},
+						},
+					},
+					Required: []string{"cmd"},
+				},
+			},
+		},
+		Handler: NewStartBackgroundCommandHandler(manager, sandboxID),
+	}
 
 	// Extract tool definitions from the registry
 
