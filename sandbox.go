@@ -63,8 +63,9 @@ func (s *SandboxManager) CreateSandbox(
 	resp, err := s.docker.ContainerCreate(
 		ctx,
 		client.ContainerCreateOptions{
-			Name:  name,
-			Image: "ubuntu:24.04",
+			Name: name,
+			// Image: "ubuntu:24.04",
+			Image: "python:3.12-slim",
 			HostConfig: &container.HostConfig{
 				PortBindings: network.PortMap{
 					network.MustParsePort("8080/tcp"): []network.PortBinding{
@@ -340,6 +341,36 @@ func (s *SandboxManager) GetSandboxPort(ctx context.Context, id string) (string,
 	return bindings[0].HostPort, nil
 }
 
+func (s *SandboxManager) StartBackgroundCommand(
+	ctx context.Context,
+	id string,
+	cmd []string,
+) error {
+	resp, err := s.docker.ExecCreate(
+		ctx,
+		id,
+		client.ExecCreateOptions{
+			Cmd: cmd,
+		},
+	)
+	if err != nil {
+		return fmt.Errorf("create background exec: %w", err)
+	}
+
+	_, err = s.docker.ExecStart(
+		ctx,
+		resp.ID,
+		client.ExecStartOptions{
+			Detach: true,
+		},
+	)
+	if err != nil {
+		return fmt.Errorf("start background exec: %w", err)
+	}
+
+	return nil
+}
+
 func run() error {
 	cli, err := NewClient()
 	if err != nil {
@@ -358,33 +389,30 @@ func run() error {
 	}
 
 	fmt.Println("Sandbox provisioned:", id)
-
-	// err = manager.WriteFile(
-	// 	ctx,
-	// 	id,
-	// 	"/tmp/hello.txt",
-	// 	"Hello from AgentPlane",
-	// )
-	// if err != nil {
-	// 	return err
-	// }
-
-	// content, err := manager.ReadFile(
-	// 	ctx,
-	// 	id,
-	// 	"/tmp/hello.txt",
-	// )
-	// if err != nil {
-	// 	return err
-	// }
-
-	// fmt.Println("File content:", content)
-
-	ports, err := manager.GetSandboxPort(ctx, id)
+	err = manager.StartBackgroundCommand(
+		ctx,
+		id,
+		[]string{
+			"python3",
+			"-m",
+			"http.server",
+			"8080",
+			"--bind",
+			"0.0.0.0",
+			"--directory",
+			"/tmp",
+		},
+	)
 	if err != nil {
 		return err
 	}
-	fmt.Println(ports)
+
+	port, err := manager.GetSandboxPort(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	fmt.Printf("Preview URL: http://localhost:%s\n", port)
 	defer func() {
 		cleanupCtx, cancel := context.WithTimeout(
 			context.Background(),
