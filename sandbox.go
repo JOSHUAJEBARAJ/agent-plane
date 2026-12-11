@@ -1,12 +1,14 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"log"
 	"time"
 
+	"github.com/moby/moby/api/pkg/stdcopy"
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 )
@@ -150,10 +152,49 @@ func (s *SandboxManager) ExecuteCommand(
 	if err != nil {
 		return fmt.Errorf("Create exec :%w", err)
 	}
-	_, err = s.docker.ExecStart(ctx, resp.ID, client.ExecStartOptions{Detach: false})
+	// _, err = s.docker.ExecStart(ctx, resp.ID, client.ExecStartOptions{Detach: false})
+	// if err != nil {
+	// 	return fmt.Errorf("Start exec :%w", err)
+	// }
+
+	attachResp, err := s.docker.ExecAttach(
+		ctx,
+		resp.ID,
+		client.ExecAttachOptions{},
+	)
 	if err != nil {
-		return fmt.Errorf("Start exec :%w", err)
+		return fmt.Errorf("attach exec: %w", err)
 	}
+	defer attachResp.Close()
+
+	// reading from the stream
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+
+	_, err = stdcopy.StdCopy(
+		&stdout,
+		&stderr,
+		attachResp.Reader,
+	)
+
+	if err != nil {
+		return fmt.Errorf("read exec output: %w", err)
+	}
+
+	inspectResp, err := s.docker.ExecInspect(
+		ctx,
+		resp.ID,
+		client.ExecInspectOptions{},
+	)
+	if err != nil {
+		return fmt.Errorf("inspect exec: %w", err)
+	}
+
+	fmt.Println("Exit code:", inspectResp.ExitCode)
+
+	fmt.Println("STDOUT:", stdout.String())
+	fmt.Println("STDERR:", stderr.String())
+
 	return nil
 
 }
@@ -179,7 +220,7 @@ func main() {
 	err = manager.ExecuteCommand(
 		ctx,
 		id,
-		[]string{"sleep", "100"},
+		[]string{"ls", "/etc/hostname", "/x"},
 	)
 
 	if err != nil {
