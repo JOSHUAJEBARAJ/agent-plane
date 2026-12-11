@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -77,7 +78,7 @@ type FunctionCall struct {
 
 // Tool registry
 
-type ToolHandler func(arguments string) (string, error)
+type ToolHandler func(ctx context.Context, arguments string) (string, error)
 
 type RegisteredTool struct {
 	Definition Tool
@@ -86,7 +87,7 @@ type RegisteredTool struct {
 
 // Tool implementation
 
-func getCurrentTime(arguments string) (string, error) {
+func getCurrentTime(ctx context.Context, arguments string) (string, error) {
 	return time.Now().Format(time.RFC3339), nil
 }
 
@@ -95,7 +96,7 @@ type AddArguments struct {
 	B *int `json:"b"`
 }
 
-func add(arguments string) (string, error) {
+func add(ctx context.Context, arguments string) (string, error) {
 	var args AddArguments
 	err := json.Unmarshal([]byte(arguments), &args)
 	if err != nil {
@@ -292,11 +293,16 @@ func main() {
 			var result string
 
 			registeredTool, exists := registry[toolCall.Function.Name]
-
+			ctx, cancel := context.WithTimeout(
+				context.Background(),
+				5*time.Second,
+			)
+			defer cancel()
 			if !exists {
 				result = "Error: unknown tool"
 			} else {
 				output, err := registeredTool.Handler(
+					ctx,
 					toolCall.Function.Arguments,
 				)
 
