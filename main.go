@@ -391,6 +391,21 @@ func main() {
 		},
 		Handler: NewStartBackgroundCommandHandler(manager, sandboxID),
 	}
+	registry["expose_port"] = RegisteredTool{
+		Definition: Tool{
+			Type: "function",
+			Function: Function{
+				Name:        "expose_port",
+				Description: "Return the local preview URL for a server running on sandbox port 8080",
+				Parameters: Parameters{
+					Type:       "object",
+					Properties: map[string]Property{},
+					Required:   []string{},
+				},
+			},
+		},
+		Handler: NewExposePortHandler(manager, sandboxID),
+	}
 
 	// Extract tool definitions from the registry
 

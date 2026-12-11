@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 )
 
 type ExecuteCommandArguments struct {
@@ -160,5 +161,23 @@ func NewWriteFileHandler(
 
 		// 3. Return a success message
 		return "File Written Successfully", nil
+	}
+}
+
+func NewExposePortHandler(
+	manager *SandboxManager,
+	sandboxID string,
+) ToolHandler {
+
+	return func(ctx context.Context, arguments string) (string, error) {
+
+		port, err := manager.GetSandboxPort(ctx, sandboxID)
+		if err != nil {
+			return "", err
+		}
+
+		url := fmt.Sprintf("http://127.0.0.1:%s", port)
+
+		return url, nil
 	}
 }
