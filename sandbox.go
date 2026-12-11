@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net/http"
 	"net/netip"
 	"path"
 	"time"
@@ -371,6 +372,47 @@ func (s *SandboxManager) StartBackgroundCommand(
 	return nil
 }
 
+func WaitForReady(ctx context.Context, url string) error {
+	httpClient := &http.Client{
+		Timeout: 2 * time.Second,
+	}
+
+	ticker := time.NewTicker(500 * time.Millisecond)
+	defer ticker.Stop()
+
+	for {
+		req, err := http.NewRequestWithContext(
+			ctx,
+			http.MethodGet,
+			url,
+			nil,
+		)
+		if err != nil {
+			return err
+		}
+
+		resp, err := httpClient.Do(req)
+
+		if err == nil {
+			resp.Body.Close()
+
+			if resp.StatusCode == http.StatusOK {
+				return nil
+			}
+		}
+
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf(
+				"readiness check failed: %w", ctx.Err(),
+			)
+
+		case <-ticker.C:
+			// Retry the request
+		}
+	}
+}
+
 func run() error {
 	cli, err := NewClient()
 	if err != nil {
@@ -412,7 +454,16 @@ func run() error {
 		return err
 	}
 
-	fmt.Printf("Preview URL: http://localhost:%s\n", port)
+	previewURL := fmt.Sprintf("http://localhost:%s", port)
+
+	readyCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	err = WaitForReady(readyCtx, previewURL)
+	if err != nil {
+		return err
+	}
+
+	fmt.Println("Sandbox application is ready:", previewURL)
 	defer func() {
 		cleanupCtx, cancel := context.WithTimeout(
 			context.Background(),
