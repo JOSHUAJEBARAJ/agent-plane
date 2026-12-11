@@ -348,6 +348,26 @@ func main() {
 		},
 		Handler: NewReadFileHandler(manager, sandboxID),
 	}
+	registry["list_files"] = RegisteredTool{
+		Definition: Tool{
+			Type: "function",
+			Function: Function{
+				Name:        "list_files",
+				Description: "List files and directories inside the sandbox",
+				Parameters: Parameters{
+					Type: "object",
+					Properties: map[string]Property{
+						"path": {
+							Type:        "string",
+							Description: "Absolute directory path",
+						},
+					},
+					Required: []string{"path"},
+				},
+			},
+		},
+		Handler: NewListFilesHandler(manager, sandboxID),
+	}
 
 	// Extract tool definitions from the registry
 
