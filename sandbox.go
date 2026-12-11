@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"path"
 	"time"
@@ -258,6 +259,46 @@ func (s *SandboxManager) WriteFile(
 
 }
 
+func (s *SandboxManager) ReadFile(
+	ctx context.Context,
+	id string,
+	filePath string,
+) (string, error) {
+
+	resp, err := s.docker.CopyFromContainer(
+		ctx,
+		id,
+		client.CopyFromContainerOptions{
+			SourcePath: filePath,
+		},
+	)
+	if err != nil {
+		return "", fmt.Errorf("copy from sandbox: %w", err)
+	}
+
+	defer resp.Content.Close()
+
+	// tar reader
+
+	tr := tar.NewReader(resp.Content)
+
+	header, err := tr.Next()
+	if err != nil {
+		return "", fmt.Errorf("read tar header: %w", err)
+	}
+	if header.Typeflag != tar.TypeReg {
+		return "", fmt.Errorf("not a regular file: %s", filePath)
+	}
+
+	data, err := io.ReadAll(tr)
+	if err != nil {
+		return "", fmt.Errorf("read file content: %w", err)
+	}
+
+	return string(data), nil
+
+}
+
 func main() {
 	cli, err := NewClient()
 	if err != nil {
@@ -287,16 +328,16 @@ func main() {
 		log.Fatal(err)
 	}
 
-	result, err := manager.ExecuteCommand(
+	content, err := manager.ReadFile(
 		ctx,
 		id,
-		[]string{"cat", "/tmp/hello.txt"},
+		"/tmp/hello.txt",
 	)
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	fmt.Println(result.Stdout)
+	fmt.Println("File content:", content)
 
 	err = manager.RemoveSandbox(ctx, id)
 	if err != nil {
