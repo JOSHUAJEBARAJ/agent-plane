@@ -304,6 +304,50 @@ func main() {
 		},
 		Handler: NewExecuteCommandHandler(manager, sandboxID),
 	}
+	registry["write_file"] = RegisteredTool{
+		Definition: Tool{
+			Type: "function",
+			Function: Function{
+				Name:        "write_file",
+				Description: "Write content to a file inside the sandbox",
+				Parameters: Parameters{
+					Type: "object",
+					Properties: map[string]Property{
+						"path": {
+							Type:        "string",
+							Description: "Absolute path of the file",
+						},
+						"content": {
+							Type:        "string",
+							Description: "Content to write to the file",
+						},
+					},
+					Required: []string{"path", "content"},
+				},
+			},
+		},
+		Handler: NewWriteFileHandler(manager, sandboxID),
+	}
+	registry["read_file"] = RegisteredTool{
+		Definition: Tool{
+			Type: "function",
+			Function: Function{
+				Name:        "read_file",
+				Description: "Read the contents of a file inside the sandbox",
+				Parameters: Parameters{
+					Type: "object",
+					Properties: map[string]Property{
+						"path": {
+							Type:        "string",
+							Description: "Absolute path of the file",
+						},
+					},
+					Required: []string{"path"},
+				},
+			},
+		},
+		Handler: NewReadFileHandler(manager, sandboxID),
+	}
 
 	// Extract tool definitions from the registry
 

@@ -9,6 +9,41 @@ type ExecuteCommandArguments struct {
 	Cmd []string `json:"cmd"`
 }
 
+type WriteFileArguments struct {
+	Path    string `json:"path"`
+	Content string `json:"content"`
+}
+type ReadFileArguments struct {
+	Path string `json:"path"`
+}
+
+func NewReadFileHandler(
+	manager *SandboxManager,
+	sandboxID string,
+) ToolHandler {
+
+	return func(ctx context.Context, arguments string) (string, error) {
+
+		var args ReadFileArguments
+
+		err := json.Unmarshal([]byte(arguments), &args)
+		if err != nil {
+			return "", err
+		}
+
+		content, err := manager.ReadFile(
+			ctx,
+			sandboxID,
+			args.Path,
+		)
+		if err != nil {
+			return "", err
+		}
+
+		return content, nil
+	}
+}
+
 func NewExecuteCommandHandler(manager *SandboxManager, sandboxID string) ToolHandler {
 	return func(ctx context.Context, arguments string) (string, error) {
 
@@ -29,10 +64,38 @@ func NewExecuteCommandHandler(manager *SandboxManager, sandboxID string) ToolHan
 
 		data, err := json.Marshal(result)
 		if err != nil {
-			return "", nil
+			return "", err
 		}
 
 		return string(data), err
 
+	}
+}
+
+func NewWriteFileHandler(
+	manager *SandboxManager,
+	sandboxID string,
+) ToolHandler {
+
+	return func(ctx context.Context, arguments string) (string, error) {
+
+		// 1. Parse the JSON arguments
+
+		var args WriteFileArguments
+
+		err := json.Unmarshal([]byte(arguments), &args)
+		if err != nil {
+			return "", err
+		}
+
+		// 2. Call manager.WriteFile()
+
+		err = manager.WriteFile(ctx, sandboxID, args.Path, args.Content)
+		if err != nil {
+			return "", err
+		}
+
+		// 3. Return a success message
+		return "File Written Successfully", nil
 	}
 }
