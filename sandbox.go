@@ -1,0 +1,119 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"time"
+
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/client"
+)
+
+func NewClient() (*client.Client, error) {
+	cli, err := client.New(client.FromEnv)
+	if err != nil {
+		return nil, err
+	}
+
+	ctx, cancel := context.WithTimeout(
+		context.Background(),
+		5*time.Second,
+	)
+	defer cancel()
+
+	_, err = cli.Ping(ctx, client.PingOptions{})
+	if err != nil {
+		cli.Close()
+		return nil, fmt.Errorf("docker unavailable: %w", err)
+	}
+
+	return cli, nil
+}
+
+type SandboxManager struct {
+	docker *client.Client
+}
+
+func NewSandboxManager(cli *client.Client) *SandboxManager {
+	return &SandboxManager{
+		docker: cli,
+	}
+}
+
+func (s *SandboxManager) CreateSandbox(ctx context.Context, name string) (string, error) {
+
+	resp, err := s.docker.ContainerCreate(
+		ctx,
+		client.ContainerCreateOptions{
+			Name:  name,
+			Image: "ubuntu:24.04",
+			Config: &container.Config{
+				Cmd: []string{"sleep", "infinity"},
+			},
+		},
+	)
+	if err != nil {
+		return "", fmt.Errorf("Create container :%w", err)
+	}
+	return resp.ID, nil
+}
+
+func (s *SandboxManager) StartSandbox(
+	ctx context.Context,
+	id string,
+) error {
+	_, err := s.docker.ContainerStart(ctx, id, client.ContainerStartOptions{})
+	if err != nil {
+		return fmt.Errorf("start sandbox: %w", err)
+	}
+	return nil
+}
+
+func (s *SandboxManager) RemoveSandbox(
+	ctx context.Context,
+	id string,
+) error {
+	_, err := s.docker.ContainerRemove(
+		ctx,
+		id,
+		client.ContainerRemoveOptions{
+			Force: true,
+		},
+	)
+	if err != nil {
+		return fmt.Errorf("remove sandbox %w", err)
+	}
+	return nil
+}
+
+func main() {
+
+	cli, err := NewClient()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer cli.Close()
+
+	manager := NewSandboxManager(cli)
+	ctx := context.Background()
+	name := "agent-sandbox-1"
+	id, err := manager.CreateSandbox(ctx, name)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	err = manager.StartSandbox(ctx, id)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	fmt.Println("Sandbox started:", id)
+	err = manager.RemoveSandbox(ctx, id)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	fmt.Println("Sandbox removed:", id)
+
+}
