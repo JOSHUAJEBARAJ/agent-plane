@@ -307,10 +307,10 @@ func (s *SandboxManager) ReadFile(
 
 }
 
-func main() {
+func run() error {
 	cli, err := NewClient()
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	defer cli.Close()
 
@@ -321,7 +321,7 @@ func main() {
 
 	id, err := manager.ProvisionSandbox(ctx, name)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	fmt.Println("Sandbox provisioned:", id)
@@ -333,7 +333,7 @@ func main() {
 		"Hello from AgentPlane",
 	)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	content, err := manager.ReadFile(
@@ -342,15 +342,24 @@ func main() {
 		"/tmp/hello.txt",
 	)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	fmt.Println("File content:", content)
 
-	// err = manager.RemoveSandbox(ctx, id)
-	// if err != nil {
-	// 	log.Fatal(err)
-	// }
+	err = manager.RemoveSandbox(ctx, id)
+	if err != nil {
+		log.Fatal(err)
+	}
 
-	fmt.Println("Sandbox removed:", id)
+	return nil
+
+}
+
+func main() {
+
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+
 }
