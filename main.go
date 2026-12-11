@@ -174,23 +174,24 @@ func main() {
 		},
 	}
 
-	for {
+	maxIterations := 10
+
+	for i := 0; i < maxIterations; i++ {
+		fmt.Printf("Agent iteration: %d\n", i+1)
+
 		response, err := chat(baseURL, apiKey, model, messages, tools)
 		if err != nil {
 			fmt.Println("Error:", err)
 			return
 		}
 
-		// Stop if the LLM has no more tool calls
 		if len(response.ToolCalls) == 0 {
 			fmt.Println("Final response:", response.Content)
-			break
+			return
 		}
 
-		// Store the assistant's tool request
 		messages = append(messages, response)
 
-		// Execute the requested tools
 		for _, toolCall := range response.ToolCalls {
 			var result string
 
@@ -208,4 +209,6 @@ func main() {
 			})
 		}
 	}
+
+	fmt.Println("Agent stopped: maximum iterations reached")
 }
