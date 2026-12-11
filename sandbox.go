@@ -13,6 +13,12 @@ import (
 	"github.com/moby/moby/client"
 )
 
+type CommandResult struct {
+	Stdout   string
+	Stderr   string
+	ExitCode int
+}
+
 func NewClient() (*client.Client, error) {
 	cli, err := client.New(client.FromEnv)
 	if err != nil {
@@ -138,7 +144,7 @@ func (s *SandboxManager) ExecuteCommand(
 	ctx context.Context,
 	id string,
 	cmd []string,
-) error {
+) (CommandResult, error) {
 
 	resp, err := s.docker.ExecCreate(
 		ctx,
@@ -150,7 +156,7 @@ func (s *SandboxManager) ExecuteCommand(
 		},
 	)
 	if err != nil {
-		return fmt.Errorf("Create exec :%w", err)
+		return CommandResult{}, fmt.Errorf("Create exec :%w", err)
 	}
 	// _, err = s.docker.ExecStart(ctx, resp.ID, client.ExecStartOptions{Detach: false})
 	// if err != nil {
@@ -163,7 +169,7 @@ func (s *SandboxManager) ExecuteCommand(
 		client.ExecAttachOptions{},
 	)
 	if err != nil {
-		return fmt.Errorf("attach exec: %w", err)
+		return CommandResult{}, fmt.Errorf("attach exec: %w", err)
 	}
 	defer attachResp.Close()
 
@@ -178,7 +184,7 @@ func (s *SandboxManager) ExecuteCommand(
 	)
 
 	if err != nil {
-		return fmt.Errorf("read exec output: %w", err)
+		return CommandResult{}, fmt.Errorf("read exec output: %w", err)
 	}
 
 	inspectResp, err := s.docker.ExecInspect(
@@ -187,15 +193,14 @@ func (s *SandboxManager) ExecuteCommand(
 		client.ExecInspectOptions{},
 	)
 	if err != nil {
-		return fmt.Errorf("inspect exec: %w", err)
+		return CommandResult{}, fmt.Errorf("inspect exec: %w", err)
 	}
 
-	fmt.Println("Exit code:", inspectResp.ExitCode)
-
-	fmt.Println("STDOUT:", stdout.String())
-	fmt.Println("STDERR:", stderr.String())
-
-	return nil
+	return CommandResult{
+		Stdout:   stdout.String(),
+		Stderr:   stderr.String(),
+		ExitCode: inspectResp.ExitCode,
+	}, nil
 
 }
 func main() {
@@ -217,7 +222,7 @@ func main() {
 
 	fmt.Println("Sandbox provisioned:", id)
 
-	err = manager.ExecuteCommand(
+	result, err := manager.ExecuteCommand(
 		ctx,
 		id,
 		[]string{"ls", "/etc/hostname", "/x"},
@@ -226,6 +231,9 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	fmt.Println("STDOUT:", result.Stdout)
+	fmt.Println("STDERR:", result.Stderr)
+	fmt.Println("Exit code:", result.ExitCode)
 
 	err = manager.RemoveSandbox(ctx, id)
 	if err != nil {
