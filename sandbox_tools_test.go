@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -38,8 +39,18 @@ func TestExecuteCommandHandler(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if strings.TrimSpace(result) != "Hello World" {
-		t.Fatalf("unexpected result: %q", result)
+	var commandResult CommandResult
+
+	if err := json.Unmarshal([]byte(result), &commandResult); err != nil {
+		t.Fatal(err)
+	}
+
+	if strings.TrimSpace(commandResult.Stdout) != "Hello World" {
+		t.Fatalf("unexpected stdout: %q", commandResult.Stdout)
+	}
+
+	if commandResult.ExitCode != 0 {
+		t.Fatalf("unexpected exit code: %d", commandResult.ExitCode)
 	}
 
 	t.Log("Result:", result)

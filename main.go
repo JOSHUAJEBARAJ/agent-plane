@@ -59,8 +59,9 @@ type Parameters struct {
 }
 
 type Property struct {
-	Type        string `json:"type"`
-	Description string `json:"description"`
+	Type        string    `json:"type"`
+	Description string    `json:"description,omitempty"`
+	Items       *Property `json:"items,omitempty"`
 }
 
 // Tool call structs
@@ -202,6 +203,38 @@ func main() {
 
 	prompt := strings.Join(os.Args[1:], " ")
 
+	// creating the sandbox
+	cli, err := NewClient()
+	if err != nil {
+		fmt.Println("Docker error:", err)
+		return
+	}
+	defer cli.Close()
+
+	manager := NewSandboxManager(cli)
+
+	ctx := context.Background()
+
+	sandboxID, err := manager.ProvisionSandbox(ctx, "agent-sandbox")
+	if err != nil {
+		fmt.Println("Sandbox error:", err)
+		return
+	}
+
+	defer func() {
+		cleanupCtx, cancel := context.WithTimeout(
+			context.Background(),
+			10*time.Second,
+		)
+		defer cancel()
+
+		if err := manager.RemoveSandbox(cleanupCtx, sandboxID); err != nil {
+			fmt.Println("Cleanup error:", err)
+		}
+	}()
+
+	fmt.Println("Sandbox created:", sandboxID)
+
 	// Register available tools
 
 	registry := map[string]RegisteredTool{
@@ -244,6 +277,32 @@ func main() {
 			},
 			Handler: add,
 		},
+	}
+
+	// Adding the new tool
+
+	registry["execute_command"] = RegisteredTool{
+		Definition: Tool{
+			Type: "function",
+			Function: Function{
+				Name:        "execute_command",
+				Description: "Execute a command inside the sandbox",
+				Parameters: Parameters{
+					Type: "object",
+					Properties: map[string]Property{
+						"cmd": {
+							Type:        "array",
+							Description: "Command and its arguments",
+							Items: &Property{
+								Type: "string",
+							},
+						},
+					},
+					Required: []string{"cmd"},
+				},
+			},
+		},
+		Handler: NewExecuteCommandHandler(manager, sandboxID),
 	}
 
 	// Extract tool definitions from the registry

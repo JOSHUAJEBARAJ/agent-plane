@@ -27,7 +27,12 @@ func NewExecuteCommandHandler(manager *SandboxManager, sandboxID string) ToolHan
 			return "", err
 		}
 
-		return result.Stdout, nil
+		data, err := json.Marshal(result)
+		if err != nil {
+			return "", nil
+		}
+
+		return string(data), err
 
 	}
 }
