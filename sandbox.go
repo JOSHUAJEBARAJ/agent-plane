@@ -132,6 +132,31 @@ func (s *SandboxManager) ProvisionSandbox(
 	return id, nil
 }
 
+func (s *SandboxManager) ExecuteCommand(
+	ctx context.Context,
+	id string,
+	cmd []string,
+) error {
+
+	resp, err := s.docker.ExecCreate(
+		ctx,
+		id,
+		client.ExecCreateOptions{
+			Cmd:          cmd,
+			AttachStdout: true,
+			AttachStderr: true,
+		},
+	)
+	if err != nil {
+		return fmt.Errorf("Create exec :%w", err)
+	}
+	_, err = s.docker.ExecStart(ctx, resp.ID, client.ExecStartOptions{Detach: false})
+	if err != nil {
+		return fmt.Errorf("Start exec :%w", err)
+	}
+	return nil
+
+}
 func main() {
 	cli, err := NewClient()
 	if err != nil {
@@ -150,6 +175,16 @@ func main() {
 	}
 
 	fmt.Println("Sandbox provisioned:", id)
+
+	err = manager.ExecuteCommand(
+		ctx,
+		id,
+		[]string{"sleep", "100"},
+	)
+
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	err = manager.RemoveSandbox(ctx, id)
 	if err != nil {
