@@ -173,44 +173,39 @@ func main() {
 			Content: "What is the current time?",
 		},
 	}
-	response, err := chat(baseURL, apiKey, model, messages, tools)
-	if err != nil {
-		fmt.Println("Error:", err)
-		return
-	}
 
-	if len(response.ToolCalls) == 0 {
-		fmt.Println(response.Content)
-		return
-	}
-
-	// Append the assistant's tool request
-	messages = append(messages, response)
-
-	// Execute requested tools
-	for _, toolCall := range response.ToolCalls {
-		var result string
-
-		switch toolCall.Function.Name {
-		case "get_current_time":
-			result = getCurrentTime()
-		default:
-			result = "Error: unknown tool"
+	for {
+		response, err := chat(baseURL, apiKey, model, messages, tools)
+		if err != nil {
+			fmt.Println("Error:", err)
+			return
 		}
 
-		messages = append(messages, Message{
-			Role:       "tool",
-			Content:    result,
-			ToolCallID: toolCall.ID,
-		})
-	}
+		// Stop if the LLM has no more tool calls
+		if len(response.ToolCalls) == 0 {
+			fmt.Println("Final response:", response.Content)
+			break
+		}
 
-	// Send updated conversation history
-	response, err = chat(baseURL, apiKey, model, messages, tools)
-	if err != nil {
-		fmt.Println("Error:", err)
-		return
-	}
+		// Store the assistant's tool request
+		messages = append(messages, response)
 
-	fmt.Println("Final response:", response.Content)
+		// Execute the requested tools
+		for _, toolCall := range response.ToolCalls {
+			var result string
+
+			switch toolCall.Function.Name {
+			case "get_current_time":
+				result = getCurrentTime()
+			default:
+				result = "Error: unknown tool"
+			}
+
+			messages = append(messages, Message{
+				Role:       "tool",
+				Content:    result,
+				ToolCallID: toolCall.ID,
+			})
+		}
+	}
 }
