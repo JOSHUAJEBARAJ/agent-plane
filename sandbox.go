@@ -1,11 +1,13 @@
 package main
 
 import (
+	"archive/tar"
 	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"log"
+	"path"
 	"time"
 
 	"github.com/moby/moby/api/pkg/stdcopy"
@@ -203,6 +205,59 @@ func (s *SandboxManager) ExecuteCommand(
 	}, nil
 
 }
+
+func (s *SandboxManager) WriteFile(
+	ctx context.Context,
+	id string,
+	filePath string,
+	content string,
+) error {
+	// shows me the last path add it to the header
+	filename := path.Base(filePath)
+	// remove the file name so we can use it as destination
+	dir := path.Dir(filePath)
+	// in memory tar file
+	var buf bytes.Buffer
+
+	tw := tar.NewWriter(&buf)
+	header := &tar.Header{
+		Name: filename,
+		Mode: 0644,
+		Size: int64(len(content)),
+	}
+
+	// write the header
+
+	err := tw.WriteHeader(header)
+	if err != nil {
+		return fmt.Errorf("write tar header: %w", err)
+	}
+
+	_, err = tw.Write([]byte(content))
+	if err != nil {
+		return fmt.Errorf("write tar content: %w", err)
+	}
+	err = tw.Close()
+	if err != nil {
+		return fmt.Errorf("close tar writer: %w", err)
+	}
+
+	_, err = s.docker.CopyToContainer(
+		ctx,
+		id,
+		client.CopyToContainerOptions{
+			DestinationPath: dir,
+			Content:         &buf,
+		},
+	)
+	if err != nil {
+		return fmt.Errorf("copy file to sandbox: %w", err)
+	}
+
+	return nil
+
+}
+
 func main() {
 	cli, err := NewClient()
 	if err != nil {
@@ -222,18 +277,26 @@ func main() {
 
 	fmt.Println("Sandbox provisioned:", id)
 
-	result, err := manager.ExecuteCommand(
+	err = manager.WriteFile(
 		ctx,
 		id,
-		[]string{"ls", "/etc/hostname", "/x"},
+		"/tmp/hello.txt",
+		"Hello from AgentPlane",
 	)
-
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Println("STDOUT:", result.Stdout)
-	fmt.Println("STDERR:", result.Stderr)
-	fmt.Println("Exit code:", result.ExitCode)
+
+	result, err := manager.ExecuteCommand(
+		ctx,
+		id,
+		[]string{"cat", "/tmp/hello.txt"},
+	)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	fmt.Println(result.Stdout)
 
 	err = manager.RemoveSandbox(ctx, id)
 	if err != nil {
