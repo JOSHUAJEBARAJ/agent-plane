@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"time"
@@ -41,7 +42,10 @@ func NewSandboxManager(cli *client.Client) *SandboxManager {
 	}
 }
 
-func (s *SandboxManager) CreateSandbox(ctx context.Context, name string) (string, error) {
+func (s *SandboxManager) CreateSandbox(
+	ctx context.Context,
+	name string,
+) (string, error) {
 
 	resp, err := s.docker.ContainerCreate(
 		ctx,
@@ -53,9 +57,11 @@ func (s *SandboxManager) CreateSandbox(ctx context.Context, name string) (string
 			},
 		},
 	)
+
 	if err != nil {
-		return "", fmt.Errorf("Create container :%w", err)
+		return "", fmt.Errorf("create container: %w", err)
 	}
+
 	return resp.ID, nil
 }
 
@@ -63,10 +69,17 @@ func (s *SandboxManager) StartSandbox(
 	ctx context.Context,
 	id string,
 ) error {
-	_, err := s.docker.ContainerStart(ctx, id, client.ContainerStartOptions{})
+
+	_, err := s.docker.ContainerStart(
+		ctx,
+		id,
+		client.ContainerStartOptions{},
+	)
+
 	if err != nil {
 		return fmt.Errorf("start sandbox: %w", err)
 	}
+
 	return nil
 }
 
@@ -74,6 +87,7 @@ func (s *SandboxManager) RemoveSandbox(
 	ctx context.Context,
 	id string,
 ) error {
+
 	_, err := s.docker.ContainerRemove(
 		ctx,
 		id,
@@ -81,14 +95,44 @@ func (s *SandboxManager) RemoveSandbox(
 			Force: true,
 		},
 	)
+
 	if err != nil {
-		return fmt.Errorf("remove sandbox %w", err)
+		return fmt.Errorf("remove sandbox: %w", err)
 	}
+
 	return nil
 }
 
-func main() {
+func (s *SandboxManager) ProvisionSandbox(
+	ctx context.Context,
+	name string,
+) (string, error) {
 
+	id, err := s.CreateSandbox(ctx, name)
+	if err != nil {
+		return "", err
+	}
+
+	err = s.StartSandbox(ctx, id)
+	if err != nil {
+		cleanupCtx, cancel := context.WithTimeout(
+			context.Background(),
+			10*time.Second,
+		)
+		defer cancel()
+
+		cleanupErr := s.RemoveSandbox(cleanupCtx, id)
+		if cleanupErr != nil {
+			return "", errors.Join(err, cleanupErr)
+		}
+
+		return "", err
+	}
+
+	return id, nil
+}
+
+func main() {
 	cli, err := NewClient()
 	if err != nil {
 		log.Fatal(err)
@@ -96,24 +140,21 @@ func main() {
 	defer cli.Close()
 
 	manager := NewSandboxManager(cli)
+
 	ctx := context.Background()
 	name := "agent-sandbox-1"
-	id, err := manager.CreateSandbox(ctx, name)
+
+	id, err := manager.ProvisionSandbox(ctx, name)
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	err = manager.StartSandbox(ctx, id)
-	if err != nil {
-		log.Fatal(err)
-	}
+	fmt.Println("Sandbox provisioned:", id)
 
-	fmt.Println("Sandbox started:", id)
 	err = manager.RemoveSandbox(ctx, id)
 	if err != nil {
 		log.Fatal(err)
 	}
 
 	fmt.Println("Sandbox removed:", id)
-
 }
