@@ -30,9 +30,10 @@ type ChatRequest struct {
 }
 
 type ChatResponse struct {
-	ID      string   `json:"id"`
-	Model   string   `json:"model"`
-	Choices []Choice `json:"choices"`
+	ID      string     `json:"id"`
+	Model   string     `json:"model"`
+	Choices []Choice   `json:"choices"`
+	Usage   TokenUsage `json:"usage"`
 }
 
 type Choice struct {
@@ -115,6 +116,19 @@ func add(ctx context.Context, arguments string) (string, error) {
 
 }
 
+// Token Usage
+
+type TokenUsage struct {
+	PromptTokens     int `json:"prompt_tokens"`
+	CompletionTokens int `json:"completion_tokens"`
+	TotalTokens      int `json:"total_tokens"`
+}
+
+type LLMResult struct {
+	Message Message    `json:"message"`
+	Usage   TokenUsage `json:"usage"`
+}
+
 // LLM API client
 
 func chat(
@@ -124,7 +138,7 @@ func chat(
 	model string,
 	messages []Message,
 	tools []Tool,
-) (Message, error) {
+) (LLMResult, error) {
 
 	chatReq := ChatRequest{
 		Model:    model,
@@ -134,7 +148,7 @@ func chat(
 
 	data, err := json.Marshal(chatReq)
 	if err != nil {
-		return Message{}, err
+		return LLMResult{}, err
 	}
 
 	endpoint := strings.TrimRight(baseURL, "/") +
@@ -147,7 +161,7 @@ func chat(
 		bytes.NewReader(data),
 	)
 	if err != nil {
-		return Message{}, err
+		return LLMResult{}, err
 	}
 
 	req.Header.Set("Content-Type", "application/json")
@@ -159,17 +173,17 @@ func chat(
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return Message{}, err
+		return LLMResult{}, err
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
 		body, err := io.ReadAll(resp.Body)
 		if err != nil {
-			return Message{}, err
+			return LLMResult{}, err
 		}
 
-		return Message{}, fmt.Errorf(
+		return LLMResult{}, fmt.Errorf(
 			"LLM API returned status %d: %s",
 			resp.StatusCode,
 			string(body),
@@ -180,14 +194,19 @@ func chat(
 
 	err = json.NewDecoder(resp.Body).Decode(&chatResponse)
 	if err != nil {
-		return Message{}, err
+		return LLMResult{}, err
 	}
 
 	if len(chatResponse.Choices) == 0 {
-		return Message{}, fmt.Errorf("LLM returned no choices")
+		return LLMResult{}, fmt.Errorf("LLM returned no choices")
 	}
 
-	return chatResponse.Choices[0].Message, nil
+	// return the message
+
+	return LLMResult{
+		Message: chatResponse.Choices[0].Message,
+		Usage:   chatResponse.Usage,
+	}, nil
 }
 
 func main() {
@@ -397,18 +416,18 @@ func main() {
 
 		// Store assistant response
 
-		messages = append(messages, response)
+		messages = append(messages, response.Message)
 
 		// Check termination condition
 
-		if len(response.ToolCalls) == 0 {
-			fmt.Println("Final response:", response.Content)
+		if len(response.Message.ToolCalls) == 0 {
+			fmt.Println("Final response:", response.Message.Content)
 			return
 		}
 
 		// Execute requested tools
 
-		for _, toolCall := range response.ToolCalls {
+		for _, toolCall := range response.Message.ToolCalls {
 			var result string
 
 			registeredTool, exists := registry[toolCall.Function.Name]

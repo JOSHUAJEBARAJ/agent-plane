@@ -46,14 +46,14 @@ func CallLLMActivity(
 	ctx context.Context,
 	messages []Message,
 	tools []Tool,
-) (Message, error) {
+) (LLMResult, error) {
 
 	baseURL := os.Getenv("LLM_BASE_URL")
 	apiKey := os.Getenv("LLM_API_KEY")
 	model := os.Getenv("LLM_MODEL")
 
 	if baseURL == "" || apiKey == "" || model == "" {
-		return Message{}, fmt.Errorf("missing LLM configuration")
+		return LLMResult{}, fmt.Errorf("missing LLM configuration")
 	}
 
 	return chat(ctx, baseURL, apiKey, model, messages, tools)

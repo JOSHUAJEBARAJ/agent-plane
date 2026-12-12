@@ -175,18 +175,23 @@ func AgentWorkflow(
 			})
 		}
 
-		var response Message
+		//var response Message
+
+		var llmResult LLMResult
 
 		err = workflow.ExecuteActivity(
 			ctx,
 			CallLLMActivity,
 			messages,
 			tools,
-		).Get(ctx, &response)
+		).Get(ctx, &llmResult)
 
 		if err != nil {
 			return "", err
 		}
+		state.TotalTokens += llmResult.Usage.TotalTokens
+
+		response := llmResult.Message
 
 		messages = append(messages, response)
 
