@@ -25,17 +25,37 @@ func AgentWorkflow(
 			},
 		},
 	)
+	ctx = workflow.WithActivityOptions(
+		ctx,
+		workflow.ActivityOptions{
+			StartToCloseTimeout: 60 * time.Second,
+			RetryPolicy: &temporal.RetryPolicy{
+				MaximumAttempts: 3,
+			},
+		},
+	)
+
+	messages := []Message{
+		{
+			Role:    "user",
+			Content: prompt,
+		},
+	}
+
+	var response Message
 
 	err := workflow.ExecuteActivity(
 		ctx,
-		FailingActivity,
-	).Get(ctx, nil)
+		CallLLMActivity,
+		messages,
+		[]Tool{},
+	).Get(ctx, &response)
 
 	if err != nil {
 		return "", err
 	}
 
-	return "Success", nil
+	return response.Content, nil
 
 	// var sandboxID string
 

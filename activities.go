@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"os"
 )
 
 func ProvisionSandboxActivity(
@@ -38,7 +39,19 @@ func ExecuteCommandActivity(
 	return manager.ExecuteCommand(ctx, sandboxID, cmd)
 }
 
-func FailingActivity(ctx context.Context) error {
-	fmt.Println("Executing FailingActivity")
-	return fmt.Errorf("simulated failure")
+func CallLLMActivity(
+	ctx context.Context,
+	messages []Message,
+	tools []Tool,
+) (Message, error) {
+
+	baseURL := os.Getenv("LLM_BASE_URL")
+	apiKey := os.Getenv("LLM_API_KEY")
+	model := os.Getenv("LLM_MODEL")
+
+	if baseURL == "" || apiKey == "" || model == "" {
+		return Message{}, fmt.Errorf("missing LLM configuration")
+	}
+
+	return chat(baseURL, apiKey, model, messages, tools)
 }
