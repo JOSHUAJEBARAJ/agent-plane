@@ -4,7 +4,6 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -13,6 +12,7 @@ import (
 	"path"
 	"time"
 
+	"github.com/containerd/errdefs"
 	"github.com/moby/moby/api/pkg/stdcopy"
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/network"
@@ -145,27 +145,31 @@ func (s *SandboxManager) ProvisionSandbox(
 	name string,
 ) (string, error) {
 
-	id, err := s.CreateSandbox(ctx, name)
+	// check whether we already ahve the container
+
+	id, running, err := s.InspectSandbox(ctx, name)
+	// errror while checking
 	if err != nil {
 		return "", err
 	}
 
-	err = s.StartSandbox(ctx, id)
-	if err != nil {
-		cleanupCtx, cancel := context.WithTimeout(
-			context.Background(),
-			10*time.Second,
-		)
-		defer cancel()
+	// if id is not nil then we don't have anything
 
-		cleanupErr := s.RemoveSandbox(cleanupCtx, id)
-		if cleanupErr != nil {
-			return "", errors.Join(err, cleanupErr)
+	if id == "" {
+
+		id, err = s.CreateSandbox(ctx, name)
+		if err != nil {
+			return "", err
 		}
-
-		return "", err
 	}
 
+	// if its not running then start
+	if !running {
+		err = s.StartSandbox(ctx, id)
+		if err != nil {
+			return "", err
+		}
+	}
 	return id, nil
 }
 
@@ -411,6 +415,36 @@ func WaitForReady(ctx context.Context, url string) error {
 			// Retry the request
 		}
 	}
+}
+
+func (s *SandboxManager) InspectSandbox(
+	ctx context.Context,
+	name string,
+) (string, bool, error) {
+	resp, err := s.docker.ContainerInspect(
+		ctx,
+		name,
+		client.ContainerInspectOptions{},
+	)
+
+	if err != nil {
+		// check fi the error is 404
+		if errdefs.IsNotFound(err) {
+			return "", false, nil
+		}
+		return "", false, err
+	}
+	if resp.Container.Config.Labels["agentplane.managed"] != "true" {
+		return "", false, fmt.Errorf(
+			"container %s is not managed by AgentPlane",
+			name,
+		)
+	}
+
+	return resp.Container.ID,
+		resp.Container.State.Running,
+		nil
+
 }
 
 func run() error {
