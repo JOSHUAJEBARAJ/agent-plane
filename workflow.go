@@ -27,6 +27,12 @@ func AgentWorkflow(
 		Iteration: 0,
 	}
 
+	// create the signale channle
+	instructionChannel := workflow.GetSignalChannel(
+		ctx,
+		"user_instruction",
+	)
+
 	err := workflow.SetQueryHandler(
 		ctx,
 		"agent_state",
@@ -158,6 +164,16 @@ func AgentWorkflow(
 	for i := 0; i < maxIterations; i++ {
 		state.Iteration = i + 1
 		state.CurrentTool = ""
+
+		// recieve the message from signal
+
+		var instruction string
+		for instructionChannel.ReceiveAsync(&instruction) {
+			messages = append(messages, Message{
+				Role:    "user",
+				Content: instruction,
+			})
+		}
 
 		var response Message
 

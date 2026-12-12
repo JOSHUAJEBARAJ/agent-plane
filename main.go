@@ -255,6 +255,34 @@ func main() {
 
 		return
 	}
+
+	// add signal
+	if len(os.Args) > 3 && os.Args[1] == "signal" {
+		c, err := client.Dial(client.Options{})
+		if err != nil {
+			fmt.Println("Temporal connection error:", err)
+			return
+		}
+		defer c.Close()
+
+		taskID := os.Args[2]
+		instruction := strings.Join(os.Args[3:], " ")
+
+		err = SendInstruction(
+			context.Background(),
+			c,
+			taskID,
+			instruction,
+		)
+
+		if err != nil {
+			fmt.Println("Signal failed:", err)
+			return
+		}
+
+		fmt.Println("Instruction submitted successfully")
+		return
+	}
 	baseURL := os.Getenv("LLM_BASE_URL")
 	apiKey := os.Getenv("LLM_API_KEY")
 	model := os.Getenv("LLM_MODEL")
