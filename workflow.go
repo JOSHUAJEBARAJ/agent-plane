@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"time"
 
 	"go.temporal.io/sdk/temporal"
@@ -160,6 +161,7 @@ func AgentWorkflow(
 	}
 
 	maxIterations := 10
+	maxTokens := 20000
 
 	for i := 0; i < maxIterations; i++ {
 		state.Iteration = i + 1
@@ -176,6 +178,15 @@ func AgentWorkflow(
 		}
 
 		//var response Message
+
+		/// check thte token limit
+		if state.TotalTokens >= maxTokens {
+			return "", fmt.Errorf(
+				"token budget exhausted: used %d of %d tokens",
+				state.TotalTokens,
+				maxTokens,
+			)
+		}
 
 		var llmResult LLMResult
 
