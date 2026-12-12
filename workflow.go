@@ -20,6 +20,12 @@ func AgentWorkflow(
 	ctx workflow.Context,
 	prompt string,
 ) (string, error) {
+	// createing the Agent State
+
+	state := AgentState{
+		Status:    StatusPending,
+		Iteration: 0,
+	}
 
 	ctx = workflow.WithActivityOptions(
 		ctx,
@@ -88,7 +94,8 @@ func AgentWorkflow(
 			)
 		}
 	}()
-
+	// update the agent state
+	state.Status = StatusProvisioning
 	err := workflow.ExecuteActivity(
 		provisionCtx,
 		ProvisionSandboxActivity,
@@ -98,6 +105,7 @@ func AgentWorkflow(
 	if err != nil {
 		return "", err
 	}
+	state.Status = StatusRunning
 
 	var tools []Tool
 
