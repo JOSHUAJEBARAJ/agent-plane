@@ -283,6 +283,30 @@ func main() {
 		fmt.Println("Instruction submitted successfully")
 		return
 	}
+	if len(os.Args) > 2 && os.Args[1] == "cancel" {
+		c, err := client.Dial(client.Options{})
+		if err != nil {
+			fmt.Println("Temporal connection error:", err)
+			return
+		}
+		defer c.Close()
+
+		taskID := os.Args[2]
+
+		err = CancelTask(
+			context.Background(),
+			c,
+			taskID,
+		)
+
+		if err != nil {
+			fmt.Println("Cancellation failed:", err)
+			return
+		}
+
+		fmt.Println("Cancellation requested successfully")
+		return
+	}
 	baseURL := os.Getenv("LLM_BASE_URL")
 	apiKey := os.Getenv("LLM_API_KEY")
 	model := os.Getenv("LLM_MODEL")
