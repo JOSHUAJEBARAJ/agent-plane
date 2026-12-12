@@ -19,7 +19,7 @@ func GetToolMaxAttempts(toolName string) int32 {
 func AgentWorkflow(
 	ctx workflow.Context,
 	prompt string,
-) (string, error) {
+) (result string, workflowErr error) {
 	// createing the Agent State
 
 	state := AgentState{
@@ -64,6 +64,9 @@ func AgentWorkflow(
 	var sandboxID string
 
 	defer func() {
+		state.Status = StatusCleaningUp
+		state.CurrentTool = ""
+
 		// to prevent cancellation from propagating from the original workflow context.
 		disconnectedCtx, cancel := workflow.NewDisconnectedContext(ctx)
 		defer cancel()
@@ -93,6 +96,20 @@ func AgentWorkflow(
 				"error", err,
 			)
 		}
+
+		// Determine the final agent status
+		if workflowErr != nil {
+			if temporal.IsCanceledError(workflowErr) {
+				state.Status = StatusCancelled
+			} else {
+				state.Status = StatusFailed
+			}
+
+			state.Error = workflowErr.Error()
+		} else {
+			state.Status = StatusCompleted
+		}
+
 	}()
 	// update the agent state
 	state.Status = StatusProvisioning
@@ -128,6 +145,8 @@ func AgentWorkflow(
 	maxIterations := 10
 
 	for i := 0; i < maxIterations; i++ {
+		state.Iteration = i + 1
+		state.CurrentTool = ""
 
 		var response Message
 
@@ -149,6 +168,8 @@ func AgentWorkflow(
 		}
 
 		for _, toolCall := range response.ToolCalls {
+			state.CurrentTool = toolCall.Function.Name
+
 			toolCtx := workflow.WithActivityOptions(
 				ctx,
 				workflow.ActivityOptions{
