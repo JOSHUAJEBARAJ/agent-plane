@@ -4,6 +4,9 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"time"
+
+	"go.temporal.io/sdk/activity"
 )
 
 func ProvisionSandboxActivity(
@@ -53,7 +56,7 @@ func CallLLMActivity(
 		return Message{}, fmt.Errorf("missing LLM configuration")
 	}
 
-	return chat(baseURL, apiKey, model, messages, tools)
+	return chat(ctx, baseURL, apiKey, model, messages, tools)
 }
 
 func ExecuteToolActivity(
@@ -77,6 +80,34 @@ func ExecuteToolActivity(
 	if !exists {
 		return "Error: unknown tool", nil
 	}
+
+	// create the new context for the heart beat
+	heartbeatCtx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+
+	defer func() {
+		cancel() // send when the exectuion is finised
+		<-done   // make sure the cancel signal is prpogated
+	}()
+
+	activity.RecordHeartbeat(ctx, "Tool started")
+
+	go func() {
+		defer close(done) // sending the done signal to the defere to tell we are done with ccanellation
+		ticker := time.NewTicker(10 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ticker.C:
+				activity.RecordHeartbeat(ctx, "Tool executing")
+
+			case <-heartbeatCtx.Done():
+				return
+
+			}
+		}
+
+	}()
 
 	result, err := registeredTool.Handler(
 		ctx,

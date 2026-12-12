@@ -116,6 +116,7 @@ func add(ctx context.Context, arguments string) (string, error) {
 // LLM API client
 
 func chat(
+	ctx context.Context,
 	baseURL string,
 	apiKey string,
 	model string,
@@ -137,7 +138,8 @@ func chat(
 	endpoint := strings.TrimRight(baseURL, "/") +
 		"/chat/completions"
 
-	req, err := http.NewRequest(
+	req, err := http.NewRequestWithContext(
+		ctx,
 		"POST",
 		endpoint,
 		bytes.NewReader(data),
@@ -271,6 +273,7 @@ func main() {
 		fmt.Printf("Agent iteration: %d\n", i+1)
 
 		response, err := chat(
+			ctx, // dummy for now
 			baseURL,
 			apiKey,
 			model,

@@ -35,7 +35,16 @@ func AgentWorkflow(
 			},
 		},
 	)
-
+	toolCtx := workflow.WithActivityOptions(
+		ctx,
+		workflow.ActivityOptions{
+			StartToCloseTimeout: 150 * time.Second,
+			HeartbeatTimeout:    30 * time.Second,
+			RetryPolicy: &temporal.RetryPolicy{
+				MaximumAttempts: 1,
+			},
+		},
+	)
 	sandboxName := workflow.GetInfo(ctx).WorkflowExecution.RunID
 	var sandboxID string
 
@@ -109,7 +118,7 @@ func AgentWorkflow(
 			var result string
 
 			err = workflow.ExecuteActivity(
-				ctx,
+				toolCtx,
 				ExecuteToolActivity,
 				sandboxID,
 				toolCall,
