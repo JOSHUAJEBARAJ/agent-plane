@@ -22,11 +22,25 @@ func AgentWorkflow(
 		},
 	)
 
+	// provision context
+	provisionCtx := workflow.WithActivityOptions(
+		ctx,
+		workflow.ActivityOptions{
+			StartToCloseTimeout: 30 * time.Second,
+			RetryPolicy: &temporal.RetryPolicy{
+				InitialInterval:    2 * time.Second,
+				BackoffCoefficient: 2.0,
+				MaximumInterval:    10 * time.Second,
+				MaximumAttempts:    3,
+			},
+		},
+	)
+
 	sandboxName := workflow.GetInfo(ctx).WorkflowExecution.RunID
 	var sandboxID string
 
 	err := workflow.ExecuteActivity(
-		ctx,
+		provisionCtx,
 		ProvisionSandboxActivity,
 		sandboxName,
 	).Get(ctx, &sandboxID)
