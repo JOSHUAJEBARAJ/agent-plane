@@ -10,6 +10,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"go.temporal.io/sdk/client"
 )
 
 // Message and LLM API structs
@@ -198,6 +200,33 @@ func main() {
 		return
 	}
 
+	if len(os.Args) > 2 && os.Args[1] == "submit" {
+		c, err := client.Dial(client.Options{})
+		if err != nil {
+			fmt.Println("Temporal connection error:", err)
+			return
+		}
+		defer c.Close()
+
+		prompt := strings.Join(os.Args[2:], " ")
+
+		taskID := fmt.Sprintf("agent-%d", time.Now().UnixNano())
+
+		id, err := SubmitTask(
+			context.Background(),
+			c,
+			taskID,
+			prompt,
+		)
+
+		if err != nil {
+			fmt.Println("Submission failed:", err)
+			return
+		}
+
+		fmt.Println("Task submitted:", id)
+		return
+	}
 	baseURL := os.Getenv("LLM_BASE_URL")
 	apiKey := os.Getenv("LLM_API_KEY")
 	model := os.Getenv("LLM_MODEL")

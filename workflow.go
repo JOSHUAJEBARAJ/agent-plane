@@ -88,7 +88,7 @@ func AgentWorkflow(
 			cleanupCtx,
 			CleanupSandboxActivity,
 			sandboxName,
-		).Get(ctx, nil)
+		).Get(cleanupCtx, nil)
 		// here the above nil means I don't need to store any output
 		if err != nil {
 			workflow.GetLogger(ctx).Error(
