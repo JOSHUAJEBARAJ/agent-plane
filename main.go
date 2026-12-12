@@ -227,6 +227,34 @@ func main() {
 		fmt.Println("Task submitted:", id)
 		return
 	}
+	if len(os.Args) > 2 && os.Args[1] == "status" {
+		c, err := client.Dial(client.Options{})
+		if err != nil {
+			fmt.Println("Temporal connection error:", err)
+			return
+		}
+		defer c.Close()
+
+		taskID := os.Args[2]
+
+		state, err := GetAgentState(
+			context.Background(),
+			c,
+			taskID,
+		)
+
+		if err != nil {
+			fmt.Println("Query failed:", err)
+			return
+		}
+
+		fmt.Println("Status:", state.Status)
+		fmt.Println("Iteration:", state.Iteration)
+		fmt.Println("Current tool:", state.CurrentTool)
+		fmt.Println("Error:", state.Error)
+
+		return
+	}
 	baseURL := os.Getenv("LLM_BASE_URL")
 	apiKey := os.Getenv("LLM_API_KEY")
 	model := os.Getenv("LLM_MODEL")
