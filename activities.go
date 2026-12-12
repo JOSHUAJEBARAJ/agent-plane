@@ -1,6 +1,9 @@
 package main
 
-import "context"
+import (
+	"context"
+	"fmt"
+)
 
 func ProvisionSandboxActivity(
 	ctx context.Context,
@@ -33,4 +36,9 @@ func ExecuteCommandActivity(
 	manager := NewSandboxManager(cli)
 
 	return manager.ExecuteCommand(ctx, sandboxID, cmd)
+}
+
+func FailingActivity(ctx context.Context) error {
+	fmt.Println("Executing FailingActivity")
+	return fmt.Errorf("simulated failure")
 }
