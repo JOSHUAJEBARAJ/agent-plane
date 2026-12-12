@@ -27,6 +27,17 @@ func AgentWorkflow(
 		Iteration: 0,
 	}
 
+	err := workflow.SetQueryHandler(
+		ctx,
+		"agent_state",
+		func() (AgentState, error) {
+			return state, nil
+		},
+	)
+
+	if err != nil {
+		return "", err
+	}
 	ctx = workflow.WithActivityOptions(
 		ctx,
 		workflow.ActivityOptions{
@@ -113,7 +124,7 @@ func AgentWorkflow(
 	}()
 	// update the agent state
 	state.Status = StatusProvisioning
-	err := workflow.ExecuteActivity(
+	err = workflow.ExecuteActivity(
 		provisionCtx,
 		ProvisionSandboxActivity,
 		sandboxName,
