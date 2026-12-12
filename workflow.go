@@ -29,13 +29,19 @@ func AgentWorkflow(
 	if err != nil {
 		return "", err
 	}
+	var result CommandResult
 
-	// add sleep
-	err = workflow.Sleep(ctx, 60*time.Second)
+	err = workflow.ExecuteActivity(
+		ctx,
+		ExecuteCommandActivity,
+		sandboxID,
+		[]string{"hostname"},
+	).Get(ctx, &result)
+
 	if err != nil {
 		return "", err
 	}
 
-	return sandboxID, nil
+	return result.Stdout, nil
 
 }

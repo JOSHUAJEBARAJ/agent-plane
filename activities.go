@@ -17,3 +17,20 @@ func ProvisionSandboxActivity(
 
 	return manager.ProvisionSandbox(ctx, name)
 }
+
+func ExecuteCommandActivity(
+	ctx context.Context,
+	sandboxID string,
+	cmd []string,
+) (CommandResult, error) {
+
+	cli, err := NewClient()
+	if err != nil {
+		return CommandResult{}, err
+	}
+	defer cli.Close()
+
+	manager := NewSandboxManager(cli)
+
+	return manager.ExecuteCommand(ctx, sandboxID, cmd)
+}
