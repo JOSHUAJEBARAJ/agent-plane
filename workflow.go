@@ -66,19 +66,52 @@ func AgentWorkflow(
 		},
 	}
 
-	var response Message
+	maxIterations := 10
 
-	err = workflow.ExecuteActivity(
-		ctx,
-		CallLLMActivity,
-		messages,
-		tools,
-	).Get(ctx, &response)
+	for i := 0; i < maxIterations; i++ {
 
-	if err != nil {
-		return "", err
+		var response Message
+
+		err = workflow.ExecuteActivity(
+			ctx,
+			CallLLMActivity,
+			messages,
+			tools,
+		).Get(ctx, &response)
+
+		if err != nil {
+			return "", err
+		}
+
+		messages = append(messages, response)
+
+		if len(response.ToolCalls) == 0 {
+			return response.Content, nil
+		}
+
+		for _, toolCall := range response.ToolCalls {
+
+			var result string
+
+			err = workflow.ExecuteActivity(
+				ctx,
+				ExecuteToolActivity,
+				sandboxID,
+				toolCall,
+			).Get(ctx, &result)
+
+			if err != nil {
+				return "", err
+			}
+
+			messages = append(messages, Message{
+				Role:       "tool",
+				Content:    result,
+				ToolCallID: toolCall.ID,
+			})
+		}
 	}
 
-	return response.Content, nil
+	return "Agent stopped: maximum iterations reached", nil
 
 }
