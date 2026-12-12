@@ -7,6 +7,15 @@ import (
 	"go.temporal.io/sdk/workflow"
 )
 
+func GetToolMaxAttempts(toolName string) int32 {
+	switch toolName {
+	case "read_file", "list_files", "write_file", "expose_port":
+		return 3
+	default:
+		return 1
+	}
+}
+
 func AgentWorkflow(
 	ctx workflow.Context,
 	prompt string,
@@ -35,16 +44,16 @@ func AgentWorkflow(
 			},
 		},
 	)
-	toolCtx := workflow.WithActivityOptions(
-		ctx,
-		workflow.ActivityOptions{
-			StartToCloseTimeout: 150 * time.Second,
-			HeartbeatTimeout:    30 * time.Second,
-			RetryPolicy: &temporal.RetryPolicy{
-				MaximumAttempts: 1,
-			},
-		},
-	)
+	// toolCtx := workflow.WithActivityOptions(
+	// 	ctx,
+	// 	workflow.ActivityOptions{
+	// 		StartToCloseTimeout: 150 * time.Second,
+	// 		HeartbeatTimeout:    30 * time.Second,
+	// 		RetryPolicy: &temporal.RetryPolicy{
+	// 			MaximumAttempts: 1,
+	// 		},
+	// 	},
+	// )
 	sandboxName := workflow.GetInfo(ctx).WorkflowExecution.RunID
 	var sandboxID string
 
@@ -132,6 +141,21 @@ func AgentWorkflow(
 		}
 
 		for _, toolCall := range response.ToolCalls {
+			toolCtx := workflow.WithActivityOptions(
+				ctx,
+				workflow.ActivityOptions{
+					StartToCloseTimeout: 150 * time.Second,
+					HeartbeatTimeout:    30 * time.Second,
+					RetryPolicy: &temporal.RetryPolicy{
+						InitialInterval:    2 * time.Second,
+						BackoffCoefficient: 2,
+						MaximumInterval:    10 * time.Second,
+						MaximumAttempts: GetToolMaxAttempts(
+							toolCall.Function.Name,
+						),
+					},
+				},
+			)
 
 			var result string
 
