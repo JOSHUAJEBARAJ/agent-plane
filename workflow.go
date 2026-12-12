@@ -30,10 +30,34 @@ func AgentWorkflow(
 		workflow.ActivityOptions{
 			StartToCloseTimeout: 60 * time.Second,
 			RetryPolicy: &temporal.RetryPolicy{
-				MaximumAttempts: 3,
+				MaximumAttempts: 1,
 			},
 		},
 	)
+
+	sandboxName := workflow.GetInfo(ctx).WorkflowExecution.RunID
+	var sandboxID string
+
+	err := workflow.ExecuteActivity(
+		ctx,
+		ProvisionSandboxActivity,
+		sandboxName,
+	).Get(ctx, &sandboxID)
+
+	if err != nil {
+		return "", err
+	}
+
+	var tools []Tool
+
+	err = workflow.ExecuteActivity(
+		ctx,
+		GetToolsActivity,
+	).Get(ctx, &tools)
+
+	if err != nil {
+		return "", err
+	}
 
 	messages := []Message{
 		{
@@ -44,11 +68,11 @@ func AgentWorkflow(
 
 	var response Message
 
-	err := workflow.ExecuteActivity(
+	err = workflow.ExecuteActivity(
 		ctx,
 		CallLLMActivity,
 		messages,
-		[]Tool{},
+		tools,
 	).Get(ctx, &response)
 
 	if err != nil {
@@ -56,31 +80,5 @@ func AgentWorkflow(
 	}
 
 	return response.Content, nil
-
-	// var sandboxID string
-
-	// err := workflow.ExecuteActivity(
-	// 	ctx,
-	// 	ProvisionSandboxActivity,
-	// 	"agent-temporal-001",
-	// ).Get(ctx, &sandboxID)
-
-	// if err != nil {
-	// 	return "", err
-	// }
-	// var result CommandResult
-
-	// err = workflow.ExecuteActivity(
-	// 	ctx,
-	// 	ExecuteCommandActivity,
-	// 	sandboxID,
-	// 	[]string{"hostname"},
-	// ).Get(ctx, &result)
-
-	// if err != nil {
-	// 	return "", err
-	// }
-
-	// return result.Stdout, nil
 
 }
