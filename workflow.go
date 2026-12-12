@@ -30,6 +30,12 @@ func AgentWorkflow(
 		return "", err
 	}
 
+	// add sleep
+	err = workflow.Sleep(ctx, 60*time.Second)
+	if err != nil {
+		return "", err
+	}
+
 	return sandboxID, nil
 
 }
