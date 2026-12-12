@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -145,31 +146,41 @@ func (s *SandboxManager) ProvisionSandbox(
 	name string,
 ) (string, error) {
 
-	// check whether we already ahve the container
-
+	// Check whether the container already exists
 	id, running, err := s.InspectSandbox(ctx, name)
-	// errror while checking
 	if err != nil {
 		return "", err
 	}
 
-	// if id is not nil then we don't have anything
-
+	// Create the container if it doesn't exist
 	if id == "" {
-
 		id, err = s.CreateSandbox(ctx, name)
 		if err != nil {
 			return "", err
 		}
 	}
 
-	// if its not running then start
+	// Start the container if it is not running
 	if !running {
 		err = s.StartSandbox(ctx, id)
+
 		if err != nil {
+			// Clean up the container if starting fails
+			cleanupCtx, cancel := context.WithTimeout(
+				context.Background(),
+				10*time.Second,
+			)
+			defer cancel()
+
+			cleanupErr := s.RemoveSandbox(cleanupCtx, id)
+			if cleanupErr != nil {
+				return "", errors.Join(err, cleanupErr)
+			}
+
 			return "", err
 		}
 	}
+
 	return id, nil
 }
 
