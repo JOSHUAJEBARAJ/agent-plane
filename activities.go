@@ -89,3 +89,16 @@ func ExecuteToolActivity(
 
 	return result, nil
 }
+
+func GetToolsActivity(ctx context.Context) ([]Tool, error) {
+
+	registry := BuildToolRegistry(nil, "")
+
+	tools := []Tool{}
+
+	for _, registeredTool := range registry {
+		tools = append(tools, registeredTool.Definition)
+	}
+
+	return tools, nil
+}

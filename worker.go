@@ -22,6 +22,7 @@ func RunWorker() error {
 	// w.RegisterActivity(ExecuteCommandActivity)
 	w.RegisterActivity(ExecuteToolActivity)
 	w.RegisterActivity(CallLLMActivity)
+	w.RegisterActivity(GetToolsActivity)
 
 	log.Println("AgentPlane worker started")
 
