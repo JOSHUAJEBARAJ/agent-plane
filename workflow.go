@@ -1,6 +1,8 @@
 package main
 
 import (
+	"time"
+
 	"go.temporal.io/sdk/workflow"
 )
 
@@ -9,5 +11,25 @@ func AgentWorkflow(
 	prompt string,
 ) (string, error) {
 
-	return "Agent received: " + prompt, nil
+	ctx = workflow.WithActivityOptions(
+		ctx,
+		workflow.ActivityOptions{
+			StartToCloseTimeout: 30 * time.Second,
+		},
+	)
+
+	var sandboxID string
+
+	err := workflow.ExecuteActivity(
+		ctx,
+		ProvisionSandboxActivity,
+		"agent-temporal-001",
+	).Get(ctx, &sandboxID)
+
+	if err != nil {
+		return "", err
+	}
+
+	return sandboxID, nil
+
 }

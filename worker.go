@@ -18,6 +18,7 @@ func RunWorker() error {
 	w := worker.New(c, "agent-queue", worker.Options{})
 
 	w.RegisterWorkflow(AgentWorkflow)
+	w.RegisterActivity(ProvisionSandboxActivity)
 
 	log.Println("AgentPlane worker started")
 
