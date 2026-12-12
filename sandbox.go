@@ -4,7 +4,6 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -169,16 +168,17 @@ func (s *SandboxManager) ProvisionSandbox(
 
 		if err != nil {
 			// Clean up the container if starting fails
-			cleanupCtx, cancel := context.WithTimeout(
-				context.Background(),
-				10*time.Second,
-			)
-			defer cancel()
+			// Removing the logic to the main
+			// cleanupCtx, cancel := context.WithTimeout(
+			// 	context.Background(),
+			// 	10*time.Second,
+			// )
+			// defer cancel()
 
-			cleanupErr := s.RemoveSandbox(cleanupCtx, id)
-			if cleanupErr != nil {
-				return "", errors.Join(err, cleanupErr)
-			}
+			// cleanupErr := s.RemoveSandbox(cleanupCtx, id)
+			// if cleanupErr != nil {
+			// 	return "", errors.Join(err, cleanupErr)
+			// }
 
 			return "", err
 		}

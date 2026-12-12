@@ -136,7 +136,7 @@ func GetToolsActivity(ctx context.Context) ([]Tool, error) {
 
 func CleanupSandboxActivity(
 	ctx context.Context,
-	sandboxID string,
+	sandboxName string,
 ) error {
 
 	cli, err := NewClient()
@@ -147,6 +147,14 @@ func CleanupSandboxActivity(
 	defer cli.Close()
 
 	manager := NewSandboxManager(cli)
+	id, _, err := manager.InspectSandbox(ctx, sandboxName)
+	if err != nil {
+		return err
+	}
 
-	return manager.RemoveSandbox(ctx, sandboxID)
+	if id == "" {
+		return nil
+	}
+
+	return manager.RemoveSandbox(ctx, id)
 }

@@ -48,15 +48,6 @@ func AgentWorkflow(
 	sandboxName := workflow.GetInfo(ctx).WorkflowExecution.RunID
 	var sandboxID string
 
-	err := workflow.ExecuteActivity(
-		provisionCtx,
-		ProvisionSandboxActivity,
-		sandboxName,
-	).Get(ctx, &sandboxID)
-
-	if err != nil {
-		return "", err
-	}
 	defer func() {
 		// to prevent cancellation from propagating from the original workflow context.
 		disconnectedCtx, cancel := workflow.NewDisconnectedContext(ctx)
@@ -78,7 +69,7 @@ func AgentWorkflow(
 		err := workflow.ExecuteActivity(
 			cleanupCtx,
 			CleanupSandboxActivity,
-			sandboxID,
+			sandboxName,
 		).Get(ctx, nil)
 		// here the above nil means I don't need to store any output
 		if err != nil {
@@ -88,6 +79,16 @@ func AgentWorkflow(
 			)
 		}
 	}()
+
+	err := workflow.ExecuteActivity(
+		provisionCtx,
+		ProvisionSandboxActivity,
+		sandboxName,
+	).Get(ctx, &sandboxID)
+
+	if err != nil {
+		return "", err
+	}
 
 	var tools []Tool
 
