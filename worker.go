@@ -19,7 +19,8 @@ func RunWorker() error {
 
 	w.RegisterWorkflow(AgentWorkflow)
 	w.RegisterActivity(ProvisionSandboxActivity)
-	w.RegisterActivity(ExecuteCommandActivity)
+	// w.RegisterActivity(ExecuteCommandActivity)
+	w.RegisterActivity(ExecuteToolActivity)
 	w.RegisterActivity(CallLLMActivity)
 
 	log.Println("AgentPlane worker started")

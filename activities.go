@@ -55,3 +55,37 @@ func CallLLMActivity(
 
 	return chat(baseURL, apiKey, model, messages, tools)
 }
+
+func ExecuteToolActivity(
+	ctx context.Context,
+	sandboxID string,
+	toolCall ToolCall,
+) (string, error) {
+
+	cli, err := NewClient()
+	if err != nil {
+		return "", err
+	}
+	defer cli.Close()
+
+	manager := NewSandboxManager(cli)
+
+	registry := BuildToolRegistry(manager, sandboxID)
+
+	registeredTool, exists := registry[toolCall.Function.Name]
+
+	if !exists {
+		return "Error: unknown tool", nil
+	}
+
+	result, err := registeredTool.Handler(
+		ctx,
+		toolCall.Function.Arguments,
+	)
+	// We're deliberately converting handler errors into tool results so the LLM can inspect them and decide what to do next.
+	if err != nil {
+		return "Error: " + err.Error(), nil
+	}
+
+	return result, nil
+}
