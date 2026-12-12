@@ -135,6 +135,9 @@ func (s *SandboxManager) RemoveSandbox(
 	)
 
 	if err != nil {
+		if errdefs.IsNotFound(err) {
+			return nil
+		}
 		return fmt.Errorf("remove sandbox: %w", err)
 	}
 
