@@ -15,20 +15,7 @@ func AgentWorkflow(
 	ctx = workflow.WithActivityOptions(
 		ctx,
 		workflow.ActivityOptions{
-			StartToCloseTimeout: 10 * time.Second,
-
-			RetryPolicy: &temporal.RetryPolicy{
-				InitialInterval:    2 * time.Second,
-				BackoffCoefficient: 2.0,
-				MaximumInterval:    10 * time.Second,
-				MaximumAttempts:    4,
-			},
-		},
-	)
-	ctx = workflow.WithActivityOptions(
-		ctx,
-		workflow.ActivityOptions{
-			StartToCloseTimeout: 60 * time.Second,
+			StartToCloseTimeout: 150 * time.Second,
 			RetryPolicy: &temporal.RetryPolicy{
 				MaximumAttempts: 1,
 			},
@@ -47,6 +34,20 @@ func AgentWorkflow(
 	if err != nil {
 		return "", err
 	}
+	defer func() {
+		err := workflow.ExecuteActivity(
+			ctx,
+			CleanupSandboxActivity,
+			sandboxID,
+		).Get(ctx, nil)
+		// here the above nil means I don't need to store any output
+		if err != nil {
+			workflow.GetLogger(ctx).Error(
+				"Sandbox cleanup failed",
+				"error", err,
+			)
+		}
+	}()
 
 	var tools []Tool
 
@@ -109,6 +110,7 @@ func AgentWorkflow(
 				Content:    result,
 				ToolCallID: toolCall.ID,
 			})
+
 		}
 	}
 
