@@ -58,8 +58,25 @@ func AgentWorkflow(
 		return "", err
 	}
 	defer func() {
+		// to prevent cancellation from propagating from the original workflow context.
+		disconnectedCtx, cancel := workflow.NewDisconnectedContext(ctx)
+		defer cancel()
+		// to attach Activity configuration, such as timeout and retry policy.
+		cleanupCtx := workflow.WithActivityOptions(
+			disconnectedCtx,
+			workflow.ActivityOptions{
+				StartToCloseTimeout: 30 * time.Second,
+				RetryPolicy: &temporal.RetryPolicy{
+					InitialInterval:    2 * time.Second,
+					BackoffCoefficient: 2,
+					MaximumInterval:    10 * time.Second,
+					MaximumAttempts:    3,
+				},
+			},
+		)
+
 		err := workflow.ExecuteActivity(
-			ctx,
+			cleanupCtx,
 			CleanupSandboxActivity,
 			sandboxID,
 		).Get(ctx, nil)
