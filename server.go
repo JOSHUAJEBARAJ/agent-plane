@@ -9,7 +9,10 @@ import (
 	"log"
 	"mime"
 	"net/http"
+	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
 	"go.temporal.io/api/serviceerror"
@@ -665,6 +668,46 @@ func RunServer() error {
 		IdleTimeout:       60 * time.Second,
 	}
 
-	return server.ListenAndServe()
+	ctx, stop := signal.NotifyContext(
+		context.Background(),
+		os.Interrupt,
+		syscall.SIGTERM,
+	)
+	defer stop()
+
+	serverErr := make(chan error, 1)
+
+	go func() {
+		serverErr <- server.ListenAndServe()
+	}()
+
+	select {
+	case err := <-serverErr:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+
+	case <-ctx.Done():
+		log.Println("Shutdown signal received")
+	}
+
+	stop()
+
+	shutdownCtx, cancel := context.WithTimeout(
+		context.Background(),
+		30*time.Second,
+	)
+	defer cancel()
+
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		log.Println("Graceful shutdown failed:", err)
+		server.Close()
+		return err
+	}
+
+	log.Println("Server shut down successfully")
+
+	return nil
 
 }
