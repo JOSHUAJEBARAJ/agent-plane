@@ -390,6 +390,11 @@ func (s *SandboxManager) CreateUploadContainer(
 	return resp.ID, nil
 }
 
+//- Open the local file.
+// - Obtain its filename and size.
+//- Pass the file to UploadFromReader().
+//
+
 func (s *SandboxManager) UploadFile(
 	ctx context.Context,
 	workspaceName string,
@@ -410,6 +415,23 @@ func (s *SandboxManager) UploadFile(
 	if !info.Mode().IsRegular() {
 		return "", fmt.Errorf("upload must be a regular file")
 	}
+
+	return s.UploadFromReader(
+		ctx,
+		workspaceName,
+		filepath.Base(localPath),
+		info.Size(),
+		file,
+	)
+}
+
+func (s *SandboxManager) UploadFromReader(
+	ctx context.Context,
+	workspaceName string,
+	filename string,
+	size int64,
+	reader io.Reader,
+) (string, error) {
 
 	containerID, err := s.CreateUploadContainer(
 		ctx,
@@ -440,9 +462,9 @@ func (s *SandboxManager) UploadFile(
 	tarWriter := tar.NewWriter(&buf)
 
 	header := &tar.Header{
-		Name:     filepath.Base(localPath),
+		Name:     filename,
 		Mode:     0644,
-		Size:     info.Size(),
+		Size:     size,
 		Typeflag: tar.TypeReg,
 	}
 
@@ -450,7 +472,7 @@ func (s *SandboxManager) UploadFile(
 		return "", err
 	}
 
-	if _, err := io.Copy(tarWriter, file); err != nil {
+	if _, err := io.Copy(tarWriter, reader); err != nil {
 		return "", err
 	}
 
@@ -471,10 +493,7 @@ func (s *SandboxManager) UploadFile(
 		return "", err
 	}
 
-	return path.Join(
-		"/workspace",
-		filepath.Base(localPath),
-	), nil
+	return path.Join("/workspace", filename), nil
 }
 
 func (s *SandboxManager) CreatePreviewContainer(

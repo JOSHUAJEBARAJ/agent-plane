@@ -198,6 +198,108 @@ func (api *APIServer) HandleListArtifacts(
 	json.NewEncoder(w).Encode(state.Artifacts)
 }
 
+func (api *APIServer) HandleUpload(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	taskID := r.PathValue("id")
+
+	state, err := GetAgentState(
+		r.Context(),
+		api.temporalClient,
+		taskID,
+	)
+
+	if err != nil {
+		http.Error(w, "Failed to get task status",
+			http.StatusInternalServerError)
+		return
+	}
+
+	if state.Status != StatusWaitingForUpload {
+		http.Error(w, "Task is not waiting for upload",
+			http.StatusConflict)
+		return
+	}
+
+	// seting the max reader size to 10 MiB
+	const maxUploadSize = 10 * 1024 * 1024
+
+	r.Body = http.MaxBytesReader(
+		w,
+		r.Body,
+		maxUploadSize,
+	)
+
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		http.Error(w, "Invalid file upload",
+			http.StatusBadRequest)
+		return
+	}
+
+	defer file.Close()
+
+	// CHheck for file extension
+	filename := header.Filename
+
+	if filename == "" ||
+		filename == "." ||
+		filename == ".." ||
+		strings.ContainsAny(filename, "/\\") {
+
+		http.Error(w, "Invalid filename",
+			http.StatusBadRequest)
+		return
+	}
+
+	// connect to the docker
+
+	dockerClient, err := NewClient()
+	if err != nil {
+		http.Error(w, "Failed to connect to Docker",
+			http.StatusInternalServerError)
+		return
+	}
+
+	defer dockerClient.Close()
+
+	manager := &SandboxManager{
+		docker: dockerClient,
+	}
+
+	uploadedPath, err := manager.UploadFromReader(
+		r.Context(),
+		state.WorkspaceName,
+		filename,
+		header.Size,
+		file,
+	)
+
+	if err != nil {
+		http.Error(w, "Failed to upload file",
+			http.StatusInternalServerError)
+		return
+	}
+
+	// notify the agent that succesfully uploaded
+	err = NotifyUploadComplete(
+		r.Context(),
+		api.temporalClient,
+		taskID,
+		uploadedPath,
+	)
+
+	if err != nil {
+		http.Error(w, "Failed to notify agent",
+			http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusAccepted)
+
+}
+
 func RunServer() error {
 
 	// create the client
@@ -230,6 +332,10 @@ func RunServer() error {
 	mux.HandleFunc(
 		"GET /tasks/{id}/artifacts",
 		api.HandleListArtifacts,
+	)
+	mux.HandleFunc(
+		"POST /tasks/{id}/upload",
+		api.HandleUpload,
 	)
 
 	return http.ListenAndServe("127.0.0.1:8080", mux)
