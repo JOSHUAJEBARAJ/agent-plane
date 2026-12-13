@@ -75,8 +75,20 @@ func ExecuteToolActivity(
 	)
 
 	start := time.Now()
+	metrics := activity.GetMetricsHandler(ctx)
+
+	status := "failed"
 
 	defer func() {
+		duration := time.Since(start)
+		metrics.WithTags(map[string]string{
+			"tool":   toolCall.Function.Name,
+			"status": status,
+		}).Counter("agentplane_tool_executions").Inc(1)
+		metrics.WithTags(map[string]string{
+			"tool": toolCall.Function.Name,
+		}).Timer("agentplane_tool_duration").Record(duration)
+
 		logger.Info("Tool execution finished",
 			"tool_name", toolCall.Function.Name,
 			"duration_ms", time.Since(start).Milliseconds(),
@@ -135,7 +147,7 @@ func ExecuteToolActivity(
 	if err != nil {
 		return "Error: " + err.Error(), nil
 	}
-
+	status = "success"
 	return result, nil
 }
 
