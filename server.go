@@ -402,6 +402,56 @@ func (api *APIServer) HandleDownload(
 	}
 }
 
+// preview handler
+func (api *APIServer) HandleStartPreview(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	taskID := r.PathValue("id")
+
+	state, err := GetAgentState(
+		r.Context(),
+		api.temporalClient,
+		taskID,
+	)
+	if err != nil {
+		http.Error(w, "Failed to get task status", 500)
+		return
+	}
+
+	if state.Status != StatusCompleted {
+		http.Error(w, "Task is not completed", 409)
+		return
+	}
+
+	dockerClient, err := NewClient()
+	if err != nil {
+		http.Error(w, "Failed to connect to Docker", 500)
+		return
+	}
+	defer dockerClient.Close()
+
+	manager := &SandboxManager{
+		docker: dockerClient,
+	}
+
+	previewURL, err := manager.StartPreview(
+		r.Context(),
+		state.WorkspaceName,
+	)
+	if err != nil {
+		log.Printf("Failed to start preview: %v", err)
+		http.Error(w, "Failed to start preview", 500)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+
+	json.NewEncoder(w).Encode(map[string]string{
+		"preview_url": previewURL,
+	})
+}
+
 func RunServer() error {
 
 	// create the client
@@ -442,6 +492,10 @@ func RunServer() error {
 	mux.HandleFunc(
 		"GET /tasks/{id}/download",
 		api.HandleDownload,
+	)
+	mux.HandleFunc(
+		"POST /tasks/{id}/preview",
+		api.HandleStartPreview,
 	)
 
 	return http.ListenAndServe("127.0.0.1:8080", mux)

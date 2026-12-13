@@ -301,9 +301,9 @@ func (s *SandboxManager) DownloadToWriter(
 	if header.Typeflag != tar.TypeReg {
 		return fmt.Errorf("artifact is not a regular file")
 	}
-	fmt.Printf("Registered artifact size: %d\n", artifact.Size)
-	fmt.Printf("Current artifact size: %d\n", metadata.Size)
-	fmt.Printf("TAR header size: %d\n", header.Size)
+	// fmt.Printf("Registered artifact size: %d\n", artifact.Size)
+	// fmt.Printf("Current artifact size: %d\n", metadata.Size)
+	// fmt.Printf("TAR header size: %d\n", header.Size)
 	written, err := io.Copy(writer, tarReader)
 	if err != nil {
 		return err
