@@ -104,6 +104,12 @@ func AgentWorkflow(
 	runID := info.WorkflowExecution.RunID
 	logger := workflow.GetLogger(ctx)
 
+	metrics := workflow.GetMetricsHandler(ctx)
+
+	metrics.Counter("agentplane_agents_started").Inc(1)
+
+	startTime := workflow.Now(ctx)
+
 	logger.Info("Agent execution started",
 		"task_id", workflowID,
 		"run_id", runID,
@@ -170,6 +176,17 @@ func AgentWorkflow(
 		} else {
 			state.Status = StatusCompleted
 		}
+
+		// add the metrics
+		metrics.WithTags(map[string]string{
+			"status": string(state.Status),
+		}).Counter("agentplane_agents_finished").Inc(1)
+
+		metrics.WithTags(map[string]string{
+			"status": string(state.Status),
+		}).Timer("agentplane_agent_duration").Record(
+			workflow.Now(ctx).Sub(startTime),
+		)
 
 	}()
 	// update the agent state

@@ -11,9 +11,19 @@ import (
 
 func RunWorker() error {
 
+	// add the metrics
+
+	metricsHandler, closer, err := NewWorkerMetricsHandler()
+	if err != nil {
+		return fmt.Errorf("failed to initialize metrics: %w", err)
+	}
+
+	defer closer.Close()
+
 	c, err := client.Dial(client.Options{
-		HostPort: "localhost:7233",
-		Logger:   temporallog.NewStructuredLogger(slog.Default()),
+		HostPort:       "localhost:7233",
+		Logger:         temporallog.NewStructuredLogger(slog.Default()),
+		MetricsHandler: metricsHandler,
 	})
 	if err != nil {
 		return fmt.Errorf("failed to connect to Temporal: %w", err)

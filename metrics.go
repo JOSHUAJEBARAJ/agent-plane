@@ -1,6 +1,44 @@
 package main
 
-import "github.com/prometheus/client_golang/prometheus"
+import (
+	"io"
+	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
+	"go.temporal.io/sdk/client"
+
+	"github.com/uber-go/tally/v4"
+	tallyprom "github.com/uber-go/tally/v4/prometheus"
+	temporaltally "go.temporal.io/sdk/contrib/tally"
+)
+
+func NewWorkerMetricsHandler() (client.MetricsHandler, io.Closer, error) {
+	config := tallyprom.Configuration{
+		ListenAddress: "127.0.0.1:9091",
+		HandlerPath:   "/metrics",
+		TimerType:     "histogram",
+	}
+
+	reporter, err := config.NewReporter(
+		tallyprom.ConfigurationOptions{},
+	)
+
+	if err != nil {
+		return nil, nil, err
+	}
+
+	scope, closer := tally.NewRootScope(
+		tally.ScopeOptions{
+			CachedReporter: reporter,
+			Separator:      "_",
+		},
+		time.Second,
+	)
+
+	handler := temporaltally.NewMetricsHandler(scope)
+
+	return handler, closer, nil
+}
 
 var TasksSubmitted = prometheus.NewCounter(
 	prometheus.CounterOpts{
