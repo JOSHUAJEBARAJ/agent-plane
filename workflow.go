@@ -21,6 +21,7 @@ func GetToolMaxAttempts(toolName string) int32 {
 func AgentWorkflow(
 	ctx workflow.Context,
 	prompt string,
+	requiresUpload bool,
 ) (result string, workflowErr error) {
 	// createing the Agent State
 
@@ -171,8 +172,29 @@ func AgentWorkflow(
 	if err != nil {
 		return "", err
 	}
-	state.Status = StatusRunning
 
+	if requiresUpload {
+		state.Status = StatusWaitingForUpload
+
+		uploadChannel := workflow.GetSignalChannel(
+			ctx,
+			"upload_complete",
+		)
+
+		var uploadedPath string
+
+		uploadChannel.Receive(ctx, &uploadedPath)
+
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+		prompt = fmt.Sprintf(
+			"%s\nUploaded file: %s",
+			prompt,
+			uploadedPath,
+		)
+	}
+	state.Status = StatusRunning
 	var tools []Tool
 
 	err = workflow.ExecuteActivity(

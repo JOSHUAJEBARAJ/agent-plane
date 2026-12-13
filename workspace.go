@@ -2,6 +2,7 @@ package main
 
 import (
 	"archive/tar"
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"log"
 	"os"
 	"path"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -340,4 +342,130 @@ func (s *SandboxManager) DownloadArtifact(
 	fmt.Printf("Downloaded %d bytes\n", written)
 
 	return nil
+}
+
+func (s *SandboxManager) CreateUploadContainer(
+	ctx context.Context,
+	workspaceName string,
+) (string, error) {
+
+	err := s.ValidateWorkspace(ctx, workspaceName)
+	if err != nil {
+		return "", err
+	}
+
+	resp, err := s.docker.ContainerCreate(
+		ctx,
+		client.ContainerCreateOptions{
+			Image: "python:3.12-slim",
+			Config: &container.Config{
+				Cmd:        []string{"sleep", "infinity"},
+				WorkingDir: "/workspace",
+			},
+			HostConfig: &container.HostConfig{
+				NetworkMode: "none",
+				Mounts: []mount.Mount{
+					{
+						Type:     mount.TypeVolume,
+						Source:   workspaceName,
+						Target:   "/workspace",
+						ReadOnly: false,
+					},
+				},
+			},
+		},
+	)
+
+	if err != nil {
+		return "", err
+	}
+
+	return resp.ID, nil
+}
+
+func (s *SandboxManager) UploadFile(
+	ctx context.Context,
+	workspaceName string,
+	localPath string,
+) (string, error) {
+
+	file, err := os.Open(localPath)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+
+	info, err := file.Stat()
+	if err != nil {
+		return "", err
+	}
+
+	if !info.Mode().IsRegular() {
+		return "", fmt.Errorf("upload must be a regular file")
+	}
+
+	containerID, err := s.CreateUploadContainer(
+		ctx,
+		workspaceName,
+	)
+	if err != nil {
+		return "", err
+	}
+
+	defer func() {
+		cleanupCtx, cancel := context.WithTimeout(
+			context.Background(),
+			30*time.Second,
+		)
+		defer cancel()
+
+		if err := s.RemoveSandbox(cleanupCtx, containerID); err != nil {
+			log.Printf("Upload container cleanup failed: %v", err)
+		}
+	}()
+
+	err = s.StartSandbox(ctx, containerID)
+	if err != nil {
+		return "", err
+	}
+
+	var buf bytes.Buffer
+	tarWriter := tar.NewWriter(&buf)
+
+	header := &tar.Header{
+		Name:     filepath.Base(localPath),
+		Mode:     0644,
+		Size:     info.Size(),
+		Typeflag: tar.TypeReg,
+	}
+
+	if err := tarWriter.WriteHeader(header); err != nil {
+		return "", err
+	}
+
+	if _, err := io.Copy(tarWriter, file); err != nil {
+		return "", err
+	}
+
+	if err := tarWriter.Close(); err != nil {
+		return "", err
+	}
+
+	_, err = s.docker.CopyToContainer(
+		ctx,
+		containerID,
+		client.CopyToContainerOptions{
+			DestinationPath: "/workspace",
+			Content:         &buf,
+		},
+	)
+
+	if err != nil {
+		return "", err
+	}
+
+	return path.Join(
+		"/workspace",
+		filepath.Base(localPath),
+	), nil
 }

@@ -3,13 +3,14 @@ package main
 type AgentStatus string
 
 const (
-	StatusPending      AgentStatus = "PENDING"
-	StatusProvisioning AgentStatus = "PROVISIONING"
-	StatusRunning      AgentStatus = "RUNNING"
-	StatusCleaningUp   AgentStatus = "CLEANING_UP"
-	StatusCompleted    AgentStatus = "COMPLETED"
-	StatusFailed       AgentStatus = "FAILED"
-	StatusCancelled    AgentStatus = "CANCELLED"
+	StatusPending          AgentStatus = "PENDING"
+	StatusProvisioning     AgentStatus = "PROVISIONING"
+	StatusWaitingForUpload AgentStatus = "WAITING_FOR_UPLOAD"
+	StatusRunning          AgentStatus = "RUNNING"
+	StatusCleaningUp       AgentStatus = "CLEANING_UP"
+	StatusCompleted        AgentStatus = "COMPLETED"
+	StatusFailed           AgentStatus = "FAILED"
+	StatusCancelled        AgentStatus = "CANCELLED"
 )
 
 type AgentState struct {

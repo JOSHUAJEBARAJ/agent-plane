@@ -21,3 +21,18 @@ func SendInstruction(
 		instruction,
 	)
 }
+
+func NotifyUploadComplete(
+	ctx context.Context,
+	c client.Client,
+	taskID string,
+	uploadedPath string,
+) error {
+	return c.SignalWorkflow(
+		ctx,
+		taskID,
+		"",
+		"upload_complete",
+		uploadedPath,
+	)
+}

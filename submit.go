@@ -11,6 +11,7 @@ func SubmitTask(
 	c client.Client,
 	taskID string,
 	prompt string,
+	requiresUpload bool,
 ) (string, error) {
 
 	// options
@@ -23,6 +24,7 @@ func SubmitTask(
 		options,
 		AgentWorkflow,
 		prompt,
+		requiresUpload,
 	)
 
 	if err != nil {

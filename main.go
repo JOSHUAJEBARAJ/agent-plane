@@ -221,30 +221,91 @@ func main() {
 	}
 
 	if len(os.Args) > 2 && os.Args[1] == "submit" {
+
+		args := os.Args[2:]
+
+		var localPath string
+		requiresUpload := false
+
+		// Check for the optional --file argument
+		if len(args) >= 3 && args[len(args)-2] == "--file" {
+			localPath = args[len(args)-1]
+			requiresUpload = true
+			args = args[:len(args)-2]
+		}
+
+		prompt := strings.Join(args, " ")
+
 		c, err := client.Dial(client.Options{})
 		if err != nil {
-			fmt.Println("Temporal connection error:", err)
-			return
+			log.Fatal(err)
 		}
 		defer c.Close()
 
-		prompt := strings.Join(os.Args[2:], " ")
+		ctx, cancel := context.WithTimeout(
+			context.Background(),
+			2*time.Minute,
+		)
+		defer cancel()
 
 		taskID := fmt.Sprintf("agent-%d", time.Now().UnixNano())
 
-		id, err := SubmitTask(
-			context.Background(),
+		workflowID, err := SubmitTask(
+			ctx,
 			c,
 			taskID,
 			prompt,
+			requiresUpload,
 		)
 
 		if err != nil {
-			fmt.Println("Submission failed:", err)
-			return
+			log.Fatal(err)
 		}
 
-		fmt.Println("Task submitted:", id)
+		fmt.Println("Task submitted:", workflowID)
+
+		if requiresUpload {
+			fmt.Println("Waiting for workspace...")
+
+			workspaceName, err := WaitForWorkspace(
+				ctx,
+				c,
+				workflowID,
+			)
+			if err != nil {
+				log.Fatal(err)
+			}
+
+			dockerClient, err := NewClient()
+			if err != nil {
+				log.Fatal(err)
+			}
+			defer dockerClient.Close()
+
+			manager := NewSandboxManager(dockerClient)
+
+			uploadedPath, err := manager.UploadFile(
+				ctx,
+				workspaceName,
+				localPath,
+			)
+			if err != nil {
+				log.Fatal(err)
+			}
+
+			err = NotifyUploadComplete(
+				ctx,
+				c,
+				workflowID,
+				uploadedPath,
+			)
+			if err != nil {
+				log.Fatal(err)
+			}
+
+			fmt.Println("File uploaded:", uploadedPath)
+		}
+
 		return
 	}
 	if len(os.Args) > 2 && os.Args[1] == "status" {
