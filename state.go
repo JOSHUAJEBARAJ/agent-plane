@@ -18,4 +18,14 @@ type AgentState struct {
 	CurrentTool string      `json:"current_tool"`
 	Error       string      `json:"error,omitempty"`
 	TotalTokens int         `json:"total_tokens"`
+	Artifacts   []Artifact  `json:"artifacts"`
+}
+
+// new artifact model
+
+type Artifact struct {
+	Name        string `json:"name"`
+	Path        string `json:"path"`
+	Description string `json:"description"`
+	Size        int64  `json:"size"`
 }
