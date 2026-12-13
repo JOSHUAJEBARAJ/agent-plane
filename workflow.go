@@ -292,6 +292,9 @@ func AgentWorkflow(
 			return "", err
 		}
 		state.TotalTokens += llmResult.Usage.TotalTokens
+		metrics.Counter("agentplane_llm_tokens").Inc(
+			int64(llmResult.Usage.TotalTokens),
+		)
 
 		response := llmResult.Message
 
