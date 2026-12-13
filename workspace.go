@@ -235,13 +235,13 @@ func (s *SandboxManager) ValidateWorkspace(
 	return nil
 }
 
-// orchestrator for the whole downloads
+// download to writer
 
-func (s *SandboxManager) DownloadArtifact(
+func (s *SandboxManager) DownloadToWriter(
 	ctx context.Context,
 	workspaceName string,
 	artifact Artifact,
-	destination string,
+	writer io.Writer,
 ) error {
 
 	containerID, err := s.CreateDownloadContainer(
@@ -269,8 +269,6 @@ func (s *SandboxManager) DownloadArtifact(
 		return err
 	}
 
-	// File download logic will go here.
-
 	metadata, err := s.GetArtifactMetadata(
 		ctx,
 		containerID,
@@ -280,8 +278,6 @@ func (s *SandboxManager) DownloadArtifact(
 	if err != nil {
 		return err
 	}
-
-	// copy the data
 
 	resp, err := s.docker.CopyFromContainer(
 		ctx,
@@ -295,19 +291,45 @@ func (s *SandboxManager) DownloadArtifact(
 	}
 	defer resp.Content.Close()
 
-	// create the tar reader
-
 	tarReader := tar.NewReader(resp.Content)
-
-	// read the hdear
 
 	header, err := tarReader.Next()
 	if err != nil {
 		return err
 	}
+
 	if header.Typeflag != tar.TypeReg {
 		return fmt.Errorf("artifact is not a regular file")
 	}
+	fmt.Printf("Registered artifact size: %d\n", artifact.Size)
+	fmt.Printf("Current artifact size: %d\n", metadata.Size)
+	fmt.Printf("TAR header size: %d\n", header.Size)
+	written, err := io.Copy(writer, tarReader)
+	if err != nil {
+		return err
+	}
+
+	if written != header.Size {
+		return fmt.Errorf(
+			"incomplete download: expected %d bytes, got %d",
+			header.Size,
+			written,
+		)
+	}
+
+	fmt.Printf("Downloaded %d bytes\n", written)
+
+	return nil
+}
+
+// orchestrator for the whole downloads
+
+func (s *SandboxManager) DownloadArtifact(
+	ctx context.Context,
+	workspaceName string,
+	artifact Artifact,
+	destination string,
+) error {
 
 	file, err := os.OpenFile(
 		destination,
@@ -318,12 +340,15 @@ func (s *SandboxManager) DownloadArtifact(
 		return err
 	}
 
-	//defer file.Close()
+	err = s.DownloadToWriter(
+		ctx,
+		workspaceName,
+		artifact,
+		file,
+	)
 
-	written, err := io.Copy(file, tarReader)
-
-	// close the file
 	closeErr := file.Close()
+
 	if err != nil {
 		os.Remove(destination)
 		return err
@@ -333,20 +358,6 @@ func (s *SandboxManager) DownloadArtifact(
 		os.Remove(destination)
 		return closeErr
 	}
-
-	// check all files has been written or not
-
-	if written != header.Size {
-		os.Remove(destination)
-
-		return fmt.Errorf(
-			"incomplete download: expected %d bytes, got %d",
-			header.Size,
-			written,
-		)
-	}
-
-	fmt.Printf("Downloaded %d bytes\n", written)
 
 	return nil
 }

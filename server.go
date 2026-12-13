@@ -3,6 +3,8 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"log"
+	"mime"
 	"net/http"
 	"strings"
 	"time"
@@ -28,6 +30,19 @@ type SubmitTaskResponse struct {
 
 type InstructionRequest struct {
 	Instruction string `json:"instruction"`
+}
+
+// helper function
+
+type TrackingWriter struct {
+	http.ResponseWriter
+	Started bool
+}
+
+func (tw *TrackingWriter) Write(p []byte) (int, error) {
+	tw.Started = true
+
+	return tw.ResponseWriter.Write(p)
 }
 
 func (api *APIServer) HandleInstruction(
@@ -300,6 +315,93 @@ func (api *APIServer) HandleUpload(
 
 }
 
+// downalod the file
+
+func (api *APIServer) HandleDownload(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	taskID := r.PathValue("id")
+	artifactPath := r.URL.Query().Get("path")
+
+	if strings.TrimSpace(artifactPath) == "" {
+		http.Error(w, "Artifact path is required",
+			http.StatusBadRequest)
+		return
+	}
+
+	state, err := GetAgentState(
+		r.Context(),
+		api.temporalClient,
+		taskID,
+	)
+
+	if err != nil {
+		http.Error(w, "Failed to get task status",
+			http.StatusInternalServerError)
+		return
+	}
+
+	artifact, found := state.FindArtifact(artifactPath)
+
+	if !found {
+		http.Error(w, "Artifact not found",
+			http.StatusNotFound)
+		return
+	}
+	dockerClient, err := NewClient()
+	if err != nil {
+		http.Error(w, "Failed to connect to Docker",
+			http.StatusInternalServerError)
+		return
+	}
+
+	defer dockerClient.Close()
+
+	manager := &SandboxManager{
+		docker: dockerClient,
+	}
+	w.Header().Set(
+		"Content-Type",
+		"application/octet-stream",
+	)
+
+	w.Header().Set(
+		"Content-Disposition",
+		mime.FormatMediaType(
+			"attachment",
+			map[string]string{
+				"filename": artifact.Name,
+			},
+		),
+	)
+	writer := &TrackingWriter{
+		ResponseWriter: w,
+	}
+
+	err = manager.DownloadToWriter(
+		r.Context(),
+		state.WorkspaceName,
+		artifact,
+		writer,
+	)
+
+	if err != nil {
+		log.Printf("Download failed: %v", err)
+
+		if !writer.Started {
+			w.Header().Del("Content-Disposition")
+			w.Header().Del("Content-Type")
+
+			http.Error(w, "Download failed",
+				http.StatusInternalServerError)
+			return
+		}
+
+		panic(http.ErrAbortHandler)
+	}
+}
+
 func RunServer() error {
 
 	// create the client
@@ -336,6 +438,10 @@ func RunServer() error {
 	mux.HandleFunc(
 		"POST /tasks/{id}/upload",
 		api.HandleUpload,
+	)
+	mux.HandleFunc(
+		"GET /tasks/{id}/download",
+		api.HandleDownload,
 	)
 
 	return http.ListenAndServe("127.0.0.1:8080", mux)
