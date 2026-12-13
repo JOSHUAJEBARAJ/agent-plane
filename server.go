@@ -26,6 +26,46 @@ type SubmitTaskResponse struct {
 	Status string `json:"status"`
 }
 
+type InstructionRequest struct {
+	Instruction string `json:"instruction"`
+}
+
+func (api *APIServer) HandleInstruction(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	taskID := r.PathValue("id")
+
+	var req InstructionRequest
+
+	err := json.NewDecoder(r.Body).Decode(&req)
+	if err != nil {
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		return
+	}
+
+	if strings.TrimSpace(req.Instruction) == "" {
+		http.Error(w, "Instruction is required",
+			http.StatusBadRequest)
+		return
+	}
+
+	err = SendInstruction(
+		r.Context(),
+		api.temporalClient,
+		taskID,
+		req.Instruction,
+	)
+
+	if err != nil {
+		http.Error(w, "Failed to send instruction",
+			http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusAccepted)
+}
+
 func (api *APIServer) HandleHealth(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -158,6 +198,10 @@ func RunServer() error {
 	mux.HandleFunc(
 		"POST /tasks/{id}/cancel",
 		api.HandleCancelTask,
+	)
+	mux.HandleFunc(
+		"POST /tasks/{id}/instructions",
+		api.HandleInstruction,
 	)
 
 	return http.ListenAndServe("127.0.0.1:8080", mux)
