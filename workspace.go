@@ -309,12 +309,22 @@ func (s *SandboxManager) DownloadArtifact(
 		return err
 	}
 
-	defer file.Close()
+	//defer file.Close()
 
 	written, err := io.Copy(file, tarReader)
+
+	// close the file
+	closeErr := file.Close()
 	if err != nil {
+		os.Remove(destination)
 		return err
 	}
+
+	if closeErr != nil {
+		os.Remove(destination)
+		return closeErr
+	}
+
 	fmt.Printf("Downloaded %d bytes\n", written)
 
 	return nil
