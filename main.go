@@ -459,6 +459,53 @@ func main() {
 		return
 
 	}
+
+	// preview
+	if len(os.Args) == 3 && os.Args[1] == "preview" {
+
+		taskID := os.Args[2]
+
+		ctx, cancel := context.WithTimeout(
+			context.Background(),
+			30*time.Second,
+		)
+		defer cancel()
+
+		c, err := client.Dial(client.Options{})
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer c.Close()
+
+		state, err := GetAgentState(ctx, c, taskID)
+		if err != nil {
+			log.Fatal(err)
+		}
+
+		if state.Status != StatusCompleted {
+			log.Fatal("Agent must complete before starting preview")
+		}
+
+		dockerClient, err := NewClient()
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer dockerClient.Close()
+
+		manager := NewSandboxManager(dockerClient)
+
+		previewURL, err := manager.StartPreview(
+			ctx,
+			state.WorkspaceName,
+		)
+		if err != nil {
+			log.Fatal(err)
+		}
+
+		fmt.Println("Preview URL:", previewURL)
+
+		return
+	}
 	baseURL := os.Getenv("LLM_BASE_URL")
 	apiKey := os.Getenv("LLM_API_KEY")
 	model := os.Getenv("LLM_MODEL")

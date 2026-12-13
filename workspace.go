@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net/netip"
 	"os"
 	"path"
 	"path/filepath"
@@ -492,7 +493,7 @@ func (s *SandboxManager) CreatePreviewContainer(
 				},
 				WorkingDir: "/workspace",
 				ExposedPorts: network.PortSet{
-					"8080/tcp": struct{}{},
+					network.MustParsePort("8080/tcp"): struct{}{},
 				},
 			},
 			HostConfig: &container.HostConfig{
@@ -505,9 +506,9 @@ func (s *SandboxManager) CreatePreviewContainer(
 					},
 				},
 				PortBindings: network.PortMap{
-					"8080/tcp": []network.PortBinding{
+					network.MustParsePort("8080/tcp"): []network.PortBinding{
 						{
-							HostIP:   "127.0.0.1",
+							HostIP:   netip.MustParseAddr("127.0.0.1"),
 							HostPort: "",
 						},
 					},
@@ -541,6 +542,22 @@ func (s *SandboxManager) StartPreview(
 		return "", err
 	}
 
+	success := false
+	defer func() {
+		if !success {
+			cleanupCtx, cancel := context.WithTimeout(
+				context.Background(),
+				30*time.Second,
+			)
+			defer cancel()
+
+			if err := s.RemoveSandbox(cleanupCtx, containerID); err != nil {
+				log.Printf("Preview cleanup failed: %v", err)
+			}
+
+		}
+	}()
+
 	port, err := s.GetSandboxPort(ctx, containerID)
 	if err != nil {
 		return "", err
@@ -555,6 +572,8 @@ func (s *SandboxManager) StartPreview(
 	if err != nil {
 		return "", err
 	}
+
+	success = true
 
 	return previewURL, nil
 }
