@@ -17,6 +17,7 @@ import (
 
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/mount"
+	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
 )
 
@@ -468,4 +469,92 @@ func (s *SandboxManager) UploadFile(
 		"/workspace",
 		filepath.Base(localPath),
 	), nil
+}
+
+func (s *SandboxManager) CreatePreviewContainer(
+	ctx context.Context,
+	workspaceName string,
+) (string, error) {
+
+	err := s.ValidateWorkspace(ctx, workspaceName)
+	if err != nil {
+		return "", err
+	}
+
+	resp, err := s.docker.ContainerCreate(
+		ctx,
+		client.ContainerCreateOptions{
+			Image: "python:3.12-slim",
+			Config: &container.Config{
+				Cmd: []string{
+					"python", "-m", "http.server",
+					"8080", "--bind", "0.0.0.0",
+				},
+				WorkingDir: "/workspace",
+				ExposedPorts: network.PortSet{
+					"8080/tcp": struct{}{},
+				},
+			},
+			HostConfig: &container.HostConfig{
+				Mounts: []mount.Mount{
+					{
+						Type:     mount.TypeVolume,
+						Source:   workspaceName,
+						Target:   "/workspace",
+						ReadOnly: true,
+					},
+				},
+				PortBindings: network.PortMap{
+					"8080/tcp": []network.PortBinding{
+						{
+							HostIP:   "127.0.0.1",
+							HostPort: "",
+						},
+					},
+				},
+			},
+		},
+	)
+
+	if err != nil {
+		return "", err
+	}
+
+	return resp.ID, nil
+}
+
+func (s *SandboxManager) StartPreview(
+	ctx context.Context,
+	workspaceName string,
+) (string, error) {
+
+	containerID, err := s.CreatePreviewContainer(
+		ctx,
+		workspaceName,
+	)
+	if err != nil {
+		return "", err
+	}
+
+	err = s.StartSandbox(ctx, containerID)
+	if err != nil {
+		return "", err
+	}
+
+	port, err := s.GetSandboxPort(ctx, containerID)
+	if err != nil {
+		return "", err
+	}
+
+	previewURL := fmt.Sprintf(
+		"http://localhost:%s",
+		port,
+	)
+
+	err = WaitForReady(ctx, previewURL)
+	if err != nil {
+		return "", err
+	}
+
+	return previewURL, nil
 }
