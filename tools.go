@@ -180,5 +180,30 @@ func BuildToolRegistry(
 		Handler: NewExposePortHandler(manager, sandboxID),
 	}
 
+	registry["register_artifact"] = RegisteredTool{
+		Definition: Tool{
+			Type: "function",
+			Function: Function{
+				Name:        "register_artifact",
+				Description: "Register a generated file inside /workspace as a deliverable for the user.",
+				Parameters: Parameters{
+					Type: "object",
+					Properties: map[string]Property{
+						"path": {
+							Type:        "string",
+							Description: "Absolute path to the artifact inside /workspace",
+						},
+						"description": {
+							Type:        "string",
+							Description: "Description of the generated artifact",
+						},
+					},
+					Required: []string{"path", "description"},
+				},
+			},
+		},
+		Handler: NewRegisterArtifactHandler(manager, sandboxID),
+	}
+
 	return registry
 }

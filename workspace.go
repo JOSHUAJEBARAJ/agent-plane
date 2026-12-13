@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"path"
 	"strconv"
@@ -9,6 +10,11 @@ import (
 
 	"github.com/moby/moby/client"
 )
+
+type RegisterArtifactArguments struct {
+	Path        string `json:"path"`
+	Description string `json:"description"`
+}
 
 func GetWorkspaceName(runID string) string {
 	return "agentplane-workspace-" + runID
@@ -119,4 +125,37 @@ func (s *SandboxManager) GetArtifactMetadata(
 		Description: description,
 		Size:        size,
 	}, nil
+}
+
+func NewRegisterArtifactHandler(
+	manager *SandboxManager,
+	sandboxID string,
+) ToolHandler {
+
+	return func(ctx context.Context, arguments string) (string, error) {
+
+		var args RegisterArtifactArguments
+
+		err := json.Unmarshal([]byte(arguments), &args)
+		if err != nil {
+			return "", err
+		}
+
+		artifact, err := manager.GetArtifactMetadata(
+			ctx,
+			sandboxID,
+			args.Path,
+			args.Description,
+		)
+		if err != nil {
+			return "", err
+		}
+
+		data, err := json.Marshal(artifact)
+		if err != nil {
+			return "", err
+		}
+
+		return string(data), nil
+	}
 }

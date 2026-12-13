@@ -29,3 +29,14 @@ type Artifact struct {
 	Description string `json:"description"`
 	Size        int64  `json:"size"`
 }
+
+func (s *AgentState) UpsertArtifact(artifact Artifact) {
+	for i, existing := range s.Artifacts {
+		if existing.Path == artifact.Path {
+			s.Artifacts[i] = artifact
+			return
+		}
+	}
+
+	s.Artifacts = append(s.Artifacts, artifact)
+}

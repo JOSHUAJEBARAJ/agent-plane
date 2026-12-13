@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -269,6 +270,15 @@ func AgentWorkflow(
 
 			if err != nil {
 				return "", err
+			}
+			if toolCall.Function.Name == "register_artifact" {
+				var artifact Artifact
+
+				err := json.Unmarshal([]byte(result), &artifact)
+				// if we are not getting the error we are concluding
+				if err == nil {
+					state.UpsertArtifact(artifact)
+				}
 			}
 
 			messages = append(messages, Message{
