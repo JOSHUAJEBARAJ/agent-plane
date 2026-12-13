@@ -592,6 +592,15 @@ func main() {
 		return
 	}
 
+	// server
+
+	if len(os.Args) >= 2 && os.Args[1] == "server" {
+		if err := RunServer(); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+
 	baseURL := os.Getenv("LLM_BASE_URL")
 	apiKey := os.Getenv("LLM_API_KEY")
 	model := os.Getenv("LLM_MODEL")
