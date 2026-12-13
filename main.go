@@ -271,6 +271,17 @@ func main() {
 		fmt.Println("Iteration:", state.Iteration)
 		fmt.Println("Current tool:", state.CurrentTool)
 		fmt.Println("Error:", state.Error)
+		fmt.Println("Artifacts:", len(state.Artifacts))
+
+		for _, artifact := range state.Artifacts {
+			fmt.Printf(
+				"  Name: %s\n  Path: %s\n  Size: %d bytes\n  Description: %s\n\n",
+				artifact.Name,
+				artifact.Path,
+				artifact.Size,
+				artifact.Description,
+			)
+		}
 
 		return
 	}
