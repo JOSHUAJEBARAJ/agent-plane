@@ -452,6 +452,48 @@ func (api *APIServer) HandleStartPreview(
 	})
 }
 
+// stop the preview
+
+func (api *APIServer) HandleStopPreview(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	taskID := r.PathValue("id")
+
+	state, err := GetAgentState(
+		r.Context(),
+		api.temporalClient,
+		taskID,
+	)
+	if err != nil {
+		http.Error(w, "Failed to get task status", 500)
+		return
+	}
+
+	dockerClient, err := NewClient()
+	if err != nil {
+		http.Error(w, "Failed to connect to Docker", 500)
+		return
+	}
+	defer dockerClient.Close()
+
+	manager := &SandboxManager{
+		docker: dockerClient,
+	}
+
+	err = manager.StopPreview(
+		r.Context(),
+		state.WorkspaceName,
+	)
+	if err != nil {
+		log.Printf("Failed to stop preview: %v", err)
+		http.Error(w, "Failed to stop preview", 500)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func RunServer() error {
 
 	// create the client
@@ -496,6 +538,10 @@ func RunServer() error {
 	mux.HandleFunc(
 		"POST /tasks/{id}/preview",
 		api.HandleStartPreview,
+	)
+	mux.HandleFunc(
+		"DELETE /tasks/{id}/preview",
+		api.HandleStopPreview,
 	)
 
 	return http.ListenAndServe("127.0.0.1:8080", mux)
