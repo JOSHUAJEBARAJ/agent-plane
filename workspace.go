@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"fmt"
+	"path"
+	"strconv"
 	"strings"
 
 	"github.com/moby/moby/client"
@@ -62,4 +64,59 @@ func (s *SandboxManager) ResolveArtifactPath(
 	}
 
 	return resolvedPath, nil
+}
+
+func (s *SandboxManager) GetArtifactMetadata(
+	ctx context.Context,
+	sandboxID string,
+	filePath string,
+	description string,
+) (Artifact, error) {
+
+	resolvedPath, err := s.ResolveArtifactPath(
+		ctx, sandboxID, filePath,
+	)
+	if err != nil {
+		return Artifact{}, err
+	}
+
+	result, err := s.ExecuteCommand(
+		ctx,
+		sandboxID,
+		[]string{"test", "-f", resolvedPath},
+	)
+	if err != nil {
+		return Artifact{}, err
+	}
+
+	if result.ExitCode != 0 {
+		return Artifact{}, fmt.Errorf("artifact must be a regular file")
+	}
+
+	result, err = s.ExecuteCommand(
+		ctx,
+		sandboxID,
+		[]string{"stat", "-c", "%s", "--", resolvedPath},
+	)
+	if err != nil {
+		return Artifact{}, err
+	}
+
+	if result.ExitCode != 0 {
+		return Artifact{}, fmt.Errorf("failed to get artifact size")
+	}
+
+	size, err := strconv.ParseInt(
+		strings.TrimSpace(result.Stdout), 10, 64,
+	)
+	if err != nil {
+		return Artifact{}, err
+	}
+
+	return Artifact{
+		Name:        path.Base(resolvedPath),
+		Path:        resolvedPath,
+		Description: description,
+		Size:        size,
+	}, nil
 }
