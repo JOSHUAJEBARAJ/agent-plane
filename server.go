@@ -173,6 +173,30 @@ func (api *APIServer) HandleCancelTask(
 
 	w.WriteHeader(http.StatusAccepted)
 }
+func (api *APIServer) HandleListArtifacts(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	taskID := r.PathValue("id")
+
+	state, err := GetAgentState(
+		r.Context(),
+		api.temporalClient,
+		taskID,
+	)
+
+	if err != nil {
+		http.Error(
+			w,
+			"Failed to get artifacts",
+			http.StatusInternalServerError,
+		)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(state.Artifacts)
+}
 
 func RunServer() error {
 
@@ -202,6 +226,10 @@ func RunServer() error {
 	mux.HandleFunc(
 		"POST /tasks/{id}/instructions",
 		api.HandleInstruction,
+	)
+	mux.HandleFunc(
+		"GET /tasks/{id}/artifacts",
+		api.HandleListArtifacts,
 	)
 
 	return http.ListenAndServe("127.0.0.1:8080", mux)
