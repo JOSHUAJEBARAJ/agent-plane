@@ -17,6 +17,18 @@ var HTTPRequestsTotal = prometheus.NewCounterVec(
 	[]string{"method", "status"},
 )
 
+var HTTPRequestDuration = prometheus.NewHistogramVec(
+	prometheus.HistogramOpts{
+		Name: "agentplane_http_request_duration_seconds",
+		Help: "Duration of HTTP requests in seconds",
+		Buckets: []float64{
+			0.005, 0.01, 0.025, 0.05,
+			0.1, 0.25, 0.5, 1, 2.5, 5, 10,
+		},
+	},
+	[]string{"method", "status"},
+)
+
 func InitMetrics() {
-	prometheus.MustRegister(TasksSubmitted, HTTPRequestsTotal)
+	prometheus.MustRegister(TasksSubmitted, HTTPRequestsTotal, HTTPRequestDuration)
 }

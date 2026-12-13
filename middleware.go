@@ -69,10 +69,16 @@ func LoggingMiddleware(next http.Handler) http.Handler {
 		}
 
 		next.ServeHTTP(writer, r)
+		duration := time.Since(start)
 		HTTPRequestsTotal.WithLabelValues(
 			r.Method,
 			strconv.Itoa(writer.StatusCode),
 		).Inc()
+
+		HTTPRequestDuration.WithLabelValues(
+			r.Method,
+			strconv.Itoa(writer.StatusCode),
+		).Observe(duration.Seconds())
 
 		slog.Info("HTTP request completed",
 			"request_id", requestID,
