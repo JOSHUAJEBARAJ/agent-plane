@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"log/slog"
 	"mime"
 	"net/http"
 	"os"
@@ -252,6 +253,11 @@ func (api *APIServer) HandleSubmitTask(
 		WriteAPIError(w, MapTemporalError(err))
 		return
 	}
+
+	slog.Info("Task submitted successfully",
+		"request_id", GetRequestID(r.Context()),
+		"task_id", taskID,
+	)
 	response := SubmitTaskResponse{
 		TaskID: taskID,
 		Status: "accepted",
