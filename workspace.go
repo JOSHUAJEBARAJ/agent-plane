@@ -1,13 +1,20 @@
 package main
 
 import (
+	"archive/tar"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"log"
+	"os"
 	"path"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/mount"
 	"github.com/moby/moby/client"
 )
 
@@ -158,4 +165,157 @@ func NewRegisterArtifactHandler(
 
 		return string(data), nil
 	}
+}
+
+func (s *SandboxManager) CreateDownloadContainer(
+	ctx context.Context,
+	workspaceName string,
+) (string, error) {
+
+	err := s.ValidateWorkspace(ctx, workspaceName)
+	if err != nil {
+		return "", err
+	}
+
+	// Create the temporary container
+	resp, err := s.docker.ContainerCreate(
+		ctx,
+		client.ContainerCreateOptions{
+			Image: "python:3.12-slim",
+
+			Config: &container.Config{
+				Cmd:        []string{"sleep", "infinity"},
+				WorkingDir: "/workspace",
+			},
+
+			HostConfig: &container.HostConfig{
+				NetworkMode: "none",
+
+				Mounts: []mount.Mount{
+					{
+						Type:     mount.TypeVolume,
+						Source:   workspaceName,
+						Target:   "/workspace",
+						ReadOnly: true,
+					},
+				},
+			},
+		},
+	)
+
+	if err != nil {
+		return "", err
+	}
+
+	return resp.ID, nil
+}
+
+func (s *SandboxManager) ValidateWorkspace(
+	ctx context.Context,
+	workspaceName string,
+) error {
+	resp, err := s.docker.VolumeInspect(ctx, workspaceName, client.VolumeInspectOptions{})
+	if err != nil {
+		return fmt.Errorf("inspect workspace: %w", err)
+	}
+
+	if resp.Volume.Labels["agentplane.managed"] != "true" {
+		return fmt.Errorf("volume is not managed by AgentPlane")
+	}
+
+	return nil
+}
+
+// orchestrator for the whole downloads
+
+func (s *SandboxManager) DownloadArtifact(
+	ctx context.Context,
+	workspaceName string,
+	artifact Artifact,
+	destination string,
+) error {
+
+	containerID, err := s.CreateDownloadContainer(
+		ctx,
+		workspaceName,
+	)
+	if err != nil {
+		return err
+	}
+
+	defer func() {
+		cleanupCtx, cancel := context.WithTimeout(
+			context.Background(),
+			30*time.Second,
+		)
+		defer cancel()
+
+		if err := s.RemoveSandbox(cleanupCtx, containerID); err != nil {
+			log.Printf("Download container cleanup failed: %v", err)
+		}
+	}()
+
+	err = s.StartSandbox(ctx, containerID)
+	if err != nil {
+		return err
+	}
+
+	// File download logic will go here.
+
+	metadata, err := s.GetArtifactMetadata(
+		ctx,
+		containerID,
+		artifact.Path,
+		artifact.Description,
+	)
+	if err != nil {
+		return err
+	}
+
+	// copy the data
+
+	resp, err := s.docker.CopyFromContainer(
+		ctx,
+		containerID,
+		client.CopyFromContainerOptions{
+			SourcePath: metadata.Path,
+		},
+	)
+	if err != nil {
+		return err
+	}
+	defer resp.Content.Close()
+
+	// create the tar reader
+
+	tarReader := tar.NewReader(resp.Content)
+
+	// read the hdear
+
+	header, err := tarReader.Next()
+	if err != nil {
+		return err
+	}
+	if header.Typeflag != tar.TypeReg {
+		return fmt.Errorf("artifact is not a regular file")
+	}
+
+	file, err := os.OpenFile(
+		destination,
+		os.O_WRONLY|os.O_CREATE|os.O_EXCL,
+		0644,
+	)
+	if err != nil {
+		return err
+	}
+
+	defer file.Close()
+
+	written, err := io.Copy(file, tarReader)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Downloaded %d bytes\n", written)
+
+	return nil
 }
