@@ -1,10 +1,13 @@
 package main
 
 import (
+	"context"
 	"io"
+	"log/slog"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
+	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/client"
 
 	"github.com/uber-go/tally/v4"
@@ -67,6 +70,51 @@ var HTTPRequestDuration = prometheus.NewHistogramVec(
 	[]string{"method", "status"},
 )
 
+var ActiveAgents = prometheus.NewGauge(
+	prometheus.GaugeOpts{
+		Name: "agentplane_active_agents",
+		Help: "Current number of open agent workflows",
+	},
+)
+
+func UpdateActiveAgents(ctx context.Context, c client.Client) {
+	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	response, err := c.CountWorkflow(
+		queryCtx,
+		&workflowservice.CountWorkflowExecutionsRequest{
+			Namespace: "default",
+			Query:     `WorkflowType = 'AgentWorkflow' AND ExecutionStatus = 'Running'`,
+		},
+	)
+
+	if err != nil {
+		slog.Error("Failed to count active agents", "error", err)
+		return
+	}
+
+	ActiveAgents.Set(float64(response.Count))
+}
+
 func InitMetrics() {
-	prometheus.MustRegister(TasksSubmitted, HTTPRequestsTotal, HTTPRequestDuration)
+	prometheus.MustRegister(TasksSubmitted, HTTPRequestsTotal, HTTPRequestDuration, ActiveAgents)
+}
+
+// poll every 15 sec
+func PollActiveAgents(ctx context.Context, c client.Client) {
+	ticker := time.NewTicker(15 * time.Second)
+	defer ticker.Stop()
+
+	UpdateActiveAgents(ctx, c)
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+
+		case <-ticker.C:
+			UpdateActiveAgents(ctx, c)
+		}
+	}
 }

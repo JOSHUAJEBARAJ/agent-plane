@@ -301,7 +301,7 @@ func (api *APIServer) HandleCancelTask(
 	r *http.Request,
 ) {
 	taskID := r.PathValue("id")
-
+	slog.Info("Cancel handler invoked", "task_id", taskID)
 	err := CancelTask(
 		r.Context(),
 		api.temporalClient,
@@ -687,7 +687,9 @@ func RunServer() error {
 		os.Interrupt,
 		syscall.SIGTERM,
 	)
+
 	defer stop()
+	go PollActiveAgents(ctx, c)
 
 	serverErr := make(chan error, 1)
 

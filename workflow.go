@@ -213,11 +213,14 @@ func AgentWorkflow(
 
 		var uploadedPath string
 
-		uploadChannel.Receive(ctx, &uploadedPath)
+		err = workflow.Await(ctx, func() bool {
+			return uploadChannel.ReceiveAsync(&uploadedPath)
+		})
 
-		if ctx.Err() != nil {
-			return "", ctx.Err()
+		if err != nil {
+			return "", err
 		}
+
 		prompt = fmt.Sprintf(
 			"%s\nUploaded file: %s",
 			prompt,

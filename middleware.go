@@ -22,7 +22,7 @@ func (w *LoggingResponseWriter) WriteHeader(statusCode int) {
 	}
 	w.StatusCode = statusCode
 	w.WroteHeader = true
-	w.WriteHeader(statusCode)
+	w.ResponseWriter.WriteHeader(statusCode)
 }
 
 func (w *LoggingResponseWriter) Write(data []byte) (int, error) {
