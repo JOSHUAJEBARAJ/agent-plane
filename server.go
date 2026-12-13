@@ -2,13 +2,16 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"log"
 	"mime"
 	"net/http"
 	"strings"
 	"time"
 
+	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/client"
 )
 
@@ -45,6 +48,104 @@ func (tw *TrackingWriter) Write(p []byte) (int, error) {
 	return tw.ResponseWriter.Write(p)
 }
 
+// eror handling
+type APIError struct {
+	StatusCode int
+	Message    string
+}
+
+func (e *APIError) Error() string {
+	return e.Message
+}
+
+func HandleDecodeError(err error) error {
+	var maxBytesErr *http.MaxBytesError
+
+	if errors.As(err, &maxBytesErr) {
+		return &APIError{
+			StatusCode: http.StatusRequestEntityTooLarge,
+			Message:    "Request body too large",
+		}
+	}
+
+	return &APIError{
+		StatusCode: http.StatusBadRequest,
+		Message:    "Invalid JSON",
+	}
+}
+
+func DecodeJSON(
+	w http.ResponseWriter,
+	r *http.Request,
+	destination any,
+) error {
+
+	mediaType, _, err := mime.ParseMediaType(
+		r.Header.Get("Content-Type"),
+	)
+
+	if err != nil || mediaType != "application/json" {
+		return &APIError{
+			StatusCode: http.StatusUnsupportedMediaType,
+			Message:    "Content-Type must be application/json",
+		}
+	}
+
+	const maxRequestSize = 64 * 1024
+
+	r.Body = http.MaxBytesReader(w, r.Body, maxRequestSize)
+
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+
+	if err := decoder.Decode(destination); err != nil {
+		return HandleDecodeError(err)
+	}
+
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err != nil {
+			return HandleDecodeError(err)
+		}
+
+		return &APIError{
+			StatusCode: http.StatusBadRequest,
+			Message:    "Request must contain a single JSON object",
+		}
+	}
+
+	return nil
+}
+
+// map the error
+
+func MapTemporalError(err error) error {
+	var notFound *serviceerror.NotFound
+
+	if errors.As(err, &notFound) {
+		return &APIError{
+			StatusCode: http.StatusNotFound,
+			Message:    "Task not found",
+		}
+	}
+
+	return err
+}
+
+// write the error to the HTTP request
+func WriteAPIError(w http.ResponseWriter, err error) {
+	var apiErr *APIError
+
+	if errors.As(err, &apiErr) {
+		http.Error(w, apiErr.Message, apiErr.StatusCode)
+		return
+	}
+
+	log.Printf("Unexpected API error: %v", err)
+
+	http.Error(w, "Internal server error",
+		http.StatusInternalServerError)
+}
+
 func (api *APIServer) HandleInstruction(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -53,19 +154,21 @@ func (api *APIServer) HandleInstruction(
 
 	var req InstructionRequest
 
-	err := json.NewDecoder(r.Body).Decode(&req)
-	if err != nil {
-		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+	if err := DecodeJSON(w, r, &req); err != nil {
+		WriteAPIError(w, err)
 		return
 	}
 
 	if strings.TrimSpace(req.Instruction) == "" {
-		http.Error(w, "Instruction is required",
-			http.StatusBadRequest)
+		http.Error(w, "Instruction is required", 400)
 		return
 	}
 
-	err = SendInstruction(
+	if len(req.Instruction) > 16000 {
+		http.Error(w, "Instruction is too long", 400)
+		return
+	}
+	err := SendInstruction(
 		r.Context(),
 		api.temporalClient,
 		taskID,
@@ -95,23 +198,27 @@ func (api *APIServer) HandleSubmitTask(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
+
+	// check the data type
+
 	var req SubmitTaskRequest
 
-	err := json.NewDecoder(r.Body).Decode(&req)
-
-	if err != nil {
-		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+	if err := DecodeJSON(w, r, &req); err != nil {
+		WriteAPIError(w, err)
 		return
 	}
-	// check fi the prompty is empty
-	if strings.TrimSpace(req.Prompt) == "" {
-		http.Error(w, "Prompt is required", http.StatusBadRequest)
+	// check the lenght
+	const maxPromptLength = 16000
+
+	if len(req.Prompt) > maxPromptLength {
+		http.Error(w, "Prompt is too long",
+			http.StatusBadRequest)
 		return
 	}
 
 	// send the request to the pass
 	taskID := fmt.Sprintf("agent-%d", time.Now().UnixNano())
-	taskID, err = SubmitTask(
+	taskID, err := SubmitTask(
 		r.Context(),
 		api.temporalClient,
 		taskID,
@@ -153,11 +260,7 @@ func (api *APIServer) HandleGetTask(
 	)
 
 	if err != nil {
-		http.Error(
-			w,
-			"Failed to get task status",
-			http.StatusInternalServerError,
-		)
+		WriteAPIError(w, MapTemporalError(err))
 		return
 	}
 
