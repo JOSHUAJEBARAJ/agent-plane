@@ -41,3 +41,13 @@ func (s *AgentState) UpsertArtifact(artifact Artifact) {
 
 	s.Artifacts = append(s.Artifacts, artifact)
 }
+
+func (s *AgentState) FindArtifact(filePath string) (Artifact, bool) {
+	for _, artifact := range s.Artifacts {
+		if artifact.Path == filePath {
+			return artifact, true
+		}
+	}
+
+	return Artifact{}, false
+}
