@@ -12,6 +12,8 @@ import (
 func ProvisionSandboxActivity(
 	ctx context.Context,
 	name string,
+	workflowID string,
+	runID string,
 ) (string, error) {
 
 	cli, err := NewClient()
@@ -22,7 +24,7 @@ func ProvisionSandboxActivity(
 
 	manager := NewSandboxManager(cli)
 
-	return manager.ProvisionSandbox(ctx, name)
+	return manager.ProvisionSandbox(ctx, name, workflowID, runID)
 }
 
 func ExecuteCommandActivity(

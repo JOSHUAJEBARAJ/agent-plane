@@ -98,7 +98,12 @@ func AgentWorkflow(
 	// 		},
 	// 	},
 	// )
-	sandboxName := workflow.GetInfo(ctx).WorkflowExecution.RunID
+	info := workflow.GetInfo(ctx)
+
+	workflowID := info.WorkflowExecution.ID
+	runID := info.WorkflowExecution.RunID
+
+	sandboxName := runID
 	state.WorkspaceName = GetWorkspaceName(sandboxName)
 	var sandboxID string
 
@@ -167,6 +172,8 @@ func AgentWorkflow(
 		provisionCtx,
 		ProvisionSandboxActivity,
 		sandboxName,
+		workflowID,
+		runID,
 	).Get(provisionCtx, &sandboxID)
 
 	if err != nil {

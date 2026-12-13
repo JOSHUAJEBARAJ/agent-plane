@@ -577,8 +577,8 @@ func main() {
 	manager := NewSandboxManager(cli)
 
 	ctx := context.Background()
-
-	sandboxID, err := manager.ProvisionSandbox(ctx, "agent-sandbox")
+	// for now update with the delated
+	sandboxID, err := manager.ProvisionSandbox(ctx, "agent-sandbox", "", "")
 	if err != nil {
 		fmt.Println("Sandbox error:", err)
 		return

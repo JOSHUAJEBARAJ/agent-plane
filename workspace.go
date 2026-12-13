@@ -34,6 +34,8 @@ func GetWorkspaceName(runID string) string {
 func (s *SandboxManager) CreateWorkspace(
 	ctx context.Context,
 	name string,
+	workflowID string,
+	runID string,
 ) (string, error) {
 
 	resp, err := s.docker.VolumeCreate(
@@ -42,7 +44,9 @@ func (s *SandboxManager) CreateWorkspace(
 			Name:   name,
 			Driver: "local",
 			Labels: map[string]string{
-				"agentplane.managed": "true",
+				"agentplane.managed":     "true",
+				"agentplane.workflow_id": workflowID,
+				"agentplane.run_id":      runID,
 			},
 		},
 	)

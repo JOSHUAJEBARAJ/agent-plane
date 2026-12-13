@@ -156,11 +156,13 @@ func (s *SandboxManager) RemoveSandbox(
 func (s *SandboxManager) ProvisionSandbox(
 	ctx context.Context,
 	name string,
+	workflowID string,
+	runID string,
 ) (string, error) {
 
 	// Check whether the container already exists
 	workspaceName := GetWorkspaceName(name)
-	_, err := s.CreateWorkspace(ctx, workspaceName)
+	_, err := s.CreateWorkspace(ctx, workspaceName, workflowID, runID)
 	if err != nil {
 		return "", err
 	}
@@ -488,7 +490,7 @@ func run() error {
 	ctx := context.Background()
 	name := "agent-sandbox-1"
 
-	id, err := manager.ProvisionSandbox(ctx, name)
+	id, err := manager.ProvisionSandbox(ctx, name, "", "")
 	if err != nil {
 		return err
 	}
