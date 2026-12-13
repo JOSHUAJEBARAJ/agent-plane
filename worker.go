@@ -15,7 +15,8 @@ func RunWorker() error {
 	}
 	defer c.Close()
 
-	w := worker.New(c, "agent-queue", worker.Options{})
+	w := worker.New(c, "agent-queue", worker.Options{MaxConcurrentActivityExecutionSize: 5,
+		MaxConcurrentWorkflowTaskExecutionSize: 5})
 
 	w.RegisterWorkflow(AgentWorkflow)
 	w.RegisterActivity(ProvisionSandboxActivity)
