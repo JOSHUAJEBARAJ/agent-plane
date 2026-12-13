@@ -19,6 +19,7 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/mount"
 	"github.com/moby/moby/api/types/network"
+	"github.com/moby/moby/api/types/volume"
 	"github.com/moby/moby/client"
 )
 
@@ -635,4 +636,44 @@ func (s *SandboxManager) StopPreview(
 	}
 
 	return s.RemoveSandbox(ctx, containerID)
+}
+
+func (s *SandboxManager) ListWorkspaces(ctx context.Context) ([]volume.Volume, error) {
+	resp, err := s.docker.VolumeList(ctx, client.VolumeListOptions{
+		Filters: client.Filters{
+			"label": {
+				"agentplane.managed=true": true,
+			},
+		},
+	})
+
+	if err != nil {
+		return nil, fmt.Errorf("list workspaces: %w", err)
+	}
+
+	return resp.Items, nil
+}
+
+func (s *SandboxManager) RemoveWorkspace(
+	ctx context.Context,
+	workspaceName string,
+) error {
+
+	if err := s.ValidateWorkspace(ctx, workspaceName); err != nil {
+		return err
+	}
+
+	_, err := s.docker.VolumeRemove(
+		ctx,
+		workspaceName,
+		client.VolumeRemoveOptions{
+			Force: false,
+		},
+	)
+
+	if err != nil {
+		return fmt.Errorf("remove workspace: %w", err)
+	}
+
+	return nil
 }

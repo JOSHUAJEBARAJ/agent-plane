@@ -550,6 +550,48 @@ func main() {
 
 		return
 	}
+
+	// clean up
+
+	if len(os.Args) >= 2 && os.Args[1] == "cleanup" {
+
+		ctx, cancel := context.WithTimeout(
+			context.Background(),
+			2*time.Minute,
+		)
+		defer cancel()
+
+		c, err := client.Dial(client.Options{})
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer c.Close()
+
+		dockerClient, err := NewClient()
+		if err != nil {
+			log.Fatal(err)
+		}
+
+		manager := &SandboxManager{
+			docker: dockerClient,
+		}
+
+		err = CleanupExpiredWorkspaces(
+			ctx,
+			c,
+			manager,
+			// 1*time.Minute,
+			7*24*time.Hour,
+		)
+
+		if err != nil {
+			log.Fatal(err)
+		}
+
+		fmt.Println("Cleanup scan finished")
+		return
+	}
+
 	baseURL := os.Getenv("LLM_BASE_URL")
 	apiKey := os.Getenv("LLM_API_KEY")
 	model := os.Getenv("LLM_MODEL")
