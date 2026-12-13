@@ -23,6 +23,22 @@ func AgentWorkflow(
 ) (result string, workflowErr error) {
 	// createing the Agent State
 
+	// Time budget
+	ctx, cancel := workflow.WithCancel(ctx)
+	defer cancel()
+
+	maxDuration := 5 * time.Minute
+
+	workflow.Go(ctx, func(ctx workflow.Context) {
+		timer := workflow.NewTimer(ctx, maxDuration)
+
+		err := timer.Get(ctx, nil)
+
+		if err == nil {
+			cancel()
+		}
+	})
+
 	state := AgentState{
 		Status:    StatusPending,
 		Iteration: 0,
