@@ -506,6 +506,50 @@ func main() {
 
 		return
 	}
+
+	// stop the container
+	if len(os.Args) == 3 && os.Args[1] == "stop-preview" {
+
+		taskID := os.Args[2]
+
+		ctx, cancel := context.WithTimeout(
+			context.Background(),
+			30*time.Second,
+		)
+		defer cancel()
+
+		c, err := client.Dial(client.Options{})
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer c.Close()
+
+		state, err := GetAgentState(ctx, c, taskID)
+		if err != nil {
+			log.Fatal(err)
+		}
+
+		dockerClient, err := NewClient()
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer dockerClient.Close()
+
+		manager := NewSandboxManager(dockerClient)
+
+		err = manager.StopPreview(
+			ctx,
+			state.WorkspaceName,
+		)
+
+		if err != nil {
+			log.Fatal(err)
+		}
+
+		fmt.Println("Preview stopped")
+
+		return
+	}
 	baseURL := os.Getenv("LLM_BASE_URL")
 	apiKey := os.Getenv("LLM_API_KEY")
 	model := os.Getenv("LLM_MODEL")

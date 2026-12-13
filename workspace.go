@@ -486,7 +486,12 @@ func (s *SandboxManager) CreatePreviewContainer(
 		ctx,
 		client.ContainerCreateOptions{
 			Image: "python:3.12-slim",
+			Name:  GetPreviewName(workspaceName),
 			Config: &container.Config{
+				Labels: map[string]string{
+					"agentplane.managed": "true",
+					"agentplane.type":    "preview",
+				},
 				Cmd: []string{
 					"python", "-m", "http.server",
 					"8080", "--bind", "0.0.0.0",
@@ -528,23 +533,46 @@ func (s *SandboxManager) StartPreview(
 	ctx context.Context,
 	workspaceName string,
 ) (string, error) {
+	previewName := GetPreviewName(workspaceName)
 
-	containerID, err := s.CreatePreviewContainer(
+	containerID, running, err := s.InspectSandbox(
 		ctx,
-		workspaceName,
+		previewName,
 	)
+
 	if err != nil {
 		return "", err
+	}
+	// check whether its created or not
+	created := false
+	if containerID == "" {
+		containerID, err = s.CreatePreviewContainer(
+			ctx,
+			workspaceName,
+		)
+
+		if err != nil {
+			return "", err
+		}
+		created = true
 	}
 
-	err = s.StartSandbox(ctx, containerID)
-	if err != nil {
-		return "", err
+	if !running {
+		err = s.StartSandbox(ctx, containerID)
+
+		if err != nil {
+			return "", err
+		}
 	}
+
+	// err = s.StartSandbox(ctx, containerID)
+	// if err != nil {
+	// 	return "", err
+	// }
 
 	success := false
 	defer func() {
-		if !success {
+		if !success && created {
 			cleanupCtx, cancel := context.WithTimeout(
 				context.Background(),
 				30*time.Second,
@@ -576,4 +604,31 @@ func (s *SandboxManager) StartPreview(
 	success = true
 
 	return previewURL, nil
+}
+
+func GetPreviewName(workspaceName string) string {
+	return "preview-" + workspaceName
+}
+
+func (s *SandboxManager) StopPreview(
+	ctx context.Context,
+	workspaceName string,
+) error {
+
+	previewName := GetPreviewName(workspaceName)
+
+	containerID, _, err := s.InspectSandbox(
+		ctx,
+		previewName,
+	)
+
+	if err != nil {
+		return err
+	}
+
+	if containerID == "" {
+		return nil
+	}
+
+	return s.RemoveSandbox(ctx, containerID)
 }
