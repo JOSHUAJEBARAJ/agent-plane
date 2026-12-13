@@ -67,6 +67,22 @@ func ExecuteToolActivity(
 	toolCall ToolCall,
 ) (string, error) {
 
+	logger := activity.GetLogger(ctx)
+
+	logger.Info("Tool execution started",
+		"tool_name", toolCall.Function.Name,
+		"sandbox_id", sandboxID,
+	)
+
+	start := time.Now()
+
+	defer func() {
+		logger.Info("Tool execution finished",
+			"tool_name", toolCall.Function.Name,
+			"duration_ms", time.Since(start).Milliseconds(),
+		)
+	}()
+
 	cli, err := NewClient()
 	if err != nil {
 		return "", err

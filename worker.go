@@ -1,18 +1,24 @@
 package main
 
 import (
-	"log"
+	"fmt"
+	"log/slog"
 
 	"go.temporal.io/sdk/client"
+	temporallog "go.temporal.io/sdk/log"
 	"go.temporal.io/sdk/worker"
 )
 
 func RunWorker() error {
 
-	c, err := client.Dial(client.Options{})
+	c, err := client.Dial(client.Options{
+		HostPort: "localhost:7233",
+		Logger:   temporallog.NewStructuredLogger(slog.Default()),
+	})
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to connect to Temporal: %w", err)
 	}
+	defer c.Close()
 	defer c.Close()
 
 	w := worker.New(c, "agent-queue", worker.Options{MaxConcurrentActivityExecutionSize: 5,
@@ -26,7 +32,9 @@ func RunWorker() error {
 	w.RegisterActivity(GetToolsActivity)
 	w.RegisterActivity(CleanupSandboxActivity)
 
-	log.Println("AgentPlane worker started")
+	slog.Info("AgentPlane worker started",
+		"task_queue", "agent-queue",
+	)
 
 	return w.Run(worker.InterruptCh())
 }

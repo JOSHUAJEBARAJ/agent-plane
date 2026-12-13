@@ -11,6 +11,6 @@ func InitLogger() {
 	})
 
 	logger := slog.New(handler)
-
+	// make it as default
 	slog.SetDefault(logger)
 }

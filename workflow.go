@@ -102,6 +102,12 @@ func AgentWorkflow(
 
 	workflowID := info.WorkflowExecution.ID
 	runID := info.WorkflowExecution.RunID
+	logger := workflow.GetLogger(ctx)
+
+	logger.Info("Agent execution started",
+		"task_id", workflowID,
+		"run_id", runID,
+	)
 
 	sandboxName := runID
 	state.WorkspaceName = GetWorkspaceName(sandboxName)
@@ -226,6 +232,11 @@ func AgentWorkflow(
 	for i := 0; i < maxIterations; i++ {
 		state.Iteration = i + 1
 		state.CurrentTool = ""
+
+		logger.Info("Agent iteration started",
+			"iteration", state.Iteration,
+			"total_tokens", state.TotalTokens,
+		)
 
 		// recieve the message from signal
 
