@@ -15,6 +15,7 @@ import (
 	"github.com/containerd/errdefs"
 	"github.com/moby/moby/api/pkg/stdcopy"
 	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/mount"
 	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
 )
@@ -59,6 +60,7 @@ func NewSandboxManager(cli *client.Client) *SandboxManager {
 func (s *SandboxManager) CreateSandbox(
 	ctx context.Context,
 	name string,
+	workspaceName string,
 ) (string, error) {
 	pidsLimit := int64(100)
 	resp, err := s.docker.ContainerCreate(
@@ -68,6 +70,13 @@ func (s *SandboxManager) CreateSandbox(
 			// Image: "ubuntu:24.04",
 			Image: "python:3.12-slim",
 			HostConfig: &container.HostConfig{
+				Mounts: []mount.Mount{
+					{
+						Type:   mount.TypeVolume,
+						Source: workspaceName,
+						Target: "/workspace",
+					},
+				},
 				PortBindings: network.PortMap{
 					network.MustParsePort("8080/tcp"): []network.PortBinding{
 						{
@@ -84,6 +93,7 @@ func (s *SandboxManager) CreateSandbox(
 				},
 			},
 			Config: &container.Config{
+				WorkingDir: "/workspace",
 				ExposedPorts: network.PortSet{
 					network.MustParsePort("8080/tcp"): {},
 				},
@@ -149,6 +159,11 @@ func (s *SandboxManager) ProvisionSandbox(
 ) (string, error) {
 
 	// Check whether the container already exists
+	workspaceName := GetWorkspaceName(name)
+	_, err := s.CreateWorkspace(ctx, workspaceName)
+	if err != nil {
+		return "", err
+	}
 	id, running, err := s.InspectSandbox(ctx, name)
 	if err != nil {
 		return "", err
@@ -156,7 +171,7 @@ func (s *SandboxManager) ProvisionSandbox(
 
 	// Create the container if it doesn't exist
 	if id == "" {
-		id, err = s.CreateSandbox(ctx, name)
+		id, err = s.CreateSandbox(ctx, name, workspaceName)
 		if err != nil {
 			return "", err
 		}
