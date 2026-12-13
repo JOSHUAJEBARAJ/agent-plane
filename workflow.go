@@ -98,6 +98,7 @@ func AgentWorkflow(
 	// 	},
 	// )
 	sandboxName := workflow.GetInfo(ctx).WorkflowExecution.RunID
+	state.WorkspaceName = GetWorkspaceName(sandboxName)
 	var sandboxID string
 
 	defer func() {

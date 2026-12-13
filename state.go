@@ -13,12 +13,13 @@ const (
 )
 
 type AgentState struct {
-	Status      AgentStatus `json:"status"`
-	Iteration   int         `json:"iteration"`
-	CurrentTool string      `json:"current_tool"`
-	Error       string      `json:"error,omitempty"`
-	TotalTokens int         `json:"total_tokens"`
-	Artifacts   []Artifact  `json:"artifacts"`
+	Status        AgentStatus `json:"status"`
+	Iteration     int         `json:"iteration"`
+	CurrentTool   string      `json:"current_tool"`
+	Error         string      `json:"error,omitempty"`
+	TotalTokens   int         `json:"total_tokens"`
+	Artifacts     []Artifact  `json:"artifacts"`
+	WorkspaceName string      `json:"workspace_name"`
 }
 
 // new artifact model
