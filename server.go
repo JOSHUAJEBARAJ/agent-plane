@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -128,6 +129,25 @@ func MapTemporalError(err error) error {
 		}
 	}
 
+	var unavailable *serviceerror.Unavailable
+
+	if errors.As(err, &unavailable) {
+		return &APIError{
+			StatusCode: http.StatusServiceUnavailable,
+			Message:    "Temporal service unavailable",
+		}
+	}
+
+	var deadlineExceeded *serviceerror.DeadlineExceeded
+
+	if errors.As(err, &deadlineExceeded) ||
+		errors.Is(err, context.DeadlineExceeded) {
+		return &APIError{
+			StatusCode: http.StatusGatewayTimeout,
+			Message:    "Temporal request timed out",
+		}
+	}
+
 	return err
 }
 
@@ -176,8 +196,7 @@ func (api *APIServer) HandleInstruction(
 	)
 
 	if err != nil {
-		http.Error(w, "Failed to send instruction",
-			http.StatusInternalServerError)
+		WriteAPIError(w, MapTemporalError(err))
 		return
 	}
 
@@ -227,11 +246,7 @@ func (api *APIServer) HandleSubmitTask(
 	)
 
 	if err != nil {
-		http.Error(
-			w,
-			"Failed to submit task",
-			http.StatusInternalServerError,
-		)
+		WriteAPIError(w, MapTemporalError(err))
 		return
 	}
 	response := SubmitTaskResponse{
@@ -279,13 +294,8 @@ func (api *APIServer) HandleCancelTask(
 		api.temporalClient,
 		taskID,
 	)
-
 	if err != nil {
-		http.Error(
-			w,
-			"Failed to cancel task",
-			http.StatusInternalServerError,
-		)
+		WriteAPIError(w, MapTemporalError(err))
 		return
 	}
 
@@ -409,8 +419,7 @@ func (api *APIServer) HandleUpload(
 	)
 
 	if err != nil {
-		http.Error(w, "Failed to notify agent",
-			http.StatusInternalServerError)
+		WriteAPIError(w, MapTemporalError(err))
 		return
 	}
 
