@@ -8,3 +8,7 @@ var TasksSubmitted = prometheus.NewCounter(
 		Help: "Total number of successfully submitted tasks",
 	},
 )
+
+func InitMetrics() {
+	prometheus.MustRegister(TasksSubmitted)
+}

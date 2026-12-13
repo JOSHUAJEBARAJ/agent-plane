@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/client"
 )
@@ -631,11 +632,15 @@ func RunServer() error {
 	}
 
 	defer c.Close()
+	// Initalze the metrics
+
+	InitMetrics()
+
 	api := &APIServer{
 		temporalClient: c,
 	}
 	mux := http.NewServeMux()
-
+	mux.Handle("GET /metrics", promhttp.Handler())
 	mux.HandleFunc("GET /healthz", api.HandleHealth)
 	mux.HandleFunc("POST /tasks", api.HandleSubmitTask)
 	mux.HandleFunc("GET /tasks/{id}", api.HandleGetTask)
