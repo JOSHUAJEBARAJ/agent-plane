@@ -325,6 +325,18 @@ func (s *SandboxManager) DownloadArtifact(
 		return closeErr
 	}
 
+	// check all files has been written or not
+
+	if written != header.Size {
+		os.Remove(destination)
+
+		return fmt.Errorf(
+			"incomplete download: expected %d bytes, got %d",
+			header.Size,
+			written,
+		)
+	}
+
 	fmt.Printf("Downloaded %d bytes\n", written)
 
 	return nil

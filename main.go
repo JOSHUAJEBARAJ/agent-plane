@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"strings"
@@ -336,6 +337,66 @@ func main() {
 
 		fmt.Println("Cancellation requested successfully")
 		return
+	}
+
+	// add download capabilities
+
+	if len(os.Args) > 1 && os.Args[1] == "download" {
+		if len(os.Args) < 4 || len(os.Args) > 5 {
+			log.Fatal("Usage: download <workflow-id> <artifact-path> [destination]")
+		}
+
+		taskID := os.Args[2]
+		artifactPath := os.Args[3]
+
+		// get the workspsace name
+
+		c, err := client.Dial(client.Options{})
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer c.Close()
+
+		ctx := context.Background()
+
+		state, err := GetAgentState(ctx, c, taskID)
+		if err != nil {
+			log.Fatal(err)
+		}
+		// check wehther the artifacts is there or not
+		artifact, found := state.FindArtifact(artifactPath)
+
+		if !found {
+			log.Fatal("Artifact not found")
+		}
+
+		// check whether the user gave the destiona or not
+
+		destination := artifact.Name
+
+		if len(os.Args) == 5 {
+			destination = os.Args[4]
+		}
+
+		// create the sandnbox manager
+
+		dockerClient, err := NewClient()
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer dockerClient.Close()
+
+		manager := NewSandboxManager(dockerClient)
+
+		err = manager.DownloadArtifact(ctx, state.WorkspaceName, artifact, destination)
+		if err != nil {
+			log.Fatal(err)
+		}
+
+		fmt.Println("Artifact saved to:", destination)
+
+		return
+
 	}
 	baseURL := os.Getenv("LLM_BASE_URL")
 	apiKey := os.Getenv("LLM_API_KEY")
