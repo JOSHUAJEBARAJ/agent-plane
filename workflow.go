@@ -28,6 +28,7 @@ func AgentWorkflow(
 	defer cancel()
 
 	maxDuration := 5 * time.Minute
+	timedOut := false
 
 	workflow.Go(ctx, func(ctx workflow.Context) {
 		timer := workflow.NewTimer(ctx, maxDuration)
@@ -35,6 +36,7 @@ func AgentWorkflow(
 		err := timer.Get(ctx, nil)
 
 		if err == nil {
+			timedOut = true
 			cancel()
 		}
 	})
@@ -98,6 +100,17 @@ func AgentWorkflow(
 	var sandboxID string
 
 	defer func() {
+		cancel() // cancelling the timeout
+
+		if timedOut {
+			result = ""
+			workflowErr = temporal.NewNonRetryableApplicationError(
+				"agent execution time limit exceeded",
+				"AgentTimeout",
+				nil,
+			)
+
+		}
 		state.Status = StatusCleaningUp
 		state.CurrentTool = ""
 
@@ -151,7 +164,7 @@ func AgentWorkflow(
 		provisionCtx,
 		ProvisionSandboxActivity,
 		sandboxName,
-	).Get(ctx, &sandboxID)
+	).Get(provisionCtx, &sandboxID)
 
 	if err != nil {
 		return "", err
@@ -252,7 +265,7 @@ func AgentWorkflow(
 				ExecuteToolActivity,
 				sandboxID,
 				toolCall,
-			).Get(ctx, &result)
+			).Get(toolCtx, &result)
 
 			if err != nil {
 				return "", err
