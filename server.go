@@ -656,5 +656,12 @@ func RunServer() error {
 		api.HandleStopPreview,
 	)
 
-	return http.ListenAndServe("127.0.0.1:8080", mux)
+	server := &http.Server{
+		Addr:              "127.0.0.1:8080",
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+
+	return server.ListenAndServe()
+
 }
