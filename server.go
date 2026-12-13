@@ -83,6 +83,57 @@ func (api *APIServer) HandleSubmitTask(
 	json.NewEncoder(w).Encode(response)
 }
 
+// get task
+
+func (api *APIServer) HandleGetTask(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	taskID := r.PathValue("id")
+
+	state, err := GetAgentState(
+		r.Context(),
+		api.temporalClient,
+		taskID,
+	)
+
+	if err != nil {
+		http.Error(
+			w,
+			"Failed to get task status",
+			http.StatusInternalServerError,
+		)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(state)
+}
+
+func (api *APIServer) HandleCancelTask(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	taskID := r.PathValue("id")
+
+	err := CancelTask(
+		r.Context(),
+		api.temporalClient,
+		taskID,
+	)
+
+	if err != nil {
+		http.Error(
+			w,
+			"Failed to cancel task",
+			http.StatusInternalServerError,
+		)
+		return
+	}
+
+	w.WriteHeader(http.StatusAccepted)
+}
+
 func RunServer() error {
 
 	// create the client
@@ -103,6 +154,11 @@ func RunServer() error {
 
 	mux.HandleFunc("GET /healthz", api.HandleHealth)
 	mux.HandleFunc("POST /tasks", api.HandleSubmitTask)
+	mux.HandleFunc("GET /tasks/{id}", api.HandleGetTask)
+	mux.HandleFunc(
+		"POST /tasks/{id}/cancel",
+		api.HandleCancelTask,
+	)
 
 	return http.ListenAndServe("127.0.0.1:8080", mux)
 }

@@ -19,7 +19,7 @@ func SubmitTask(
 		ID:        taskID,
 		TaskQueue: "agent-queue",
 	}
-	run, err := c.ExecuteWorkflow(
+	workflowRun, err := c.ExecuteWorkflow(
 		ctx,
 		options,
 		AgentWorkflow,
@@ -31,6 +31,6 @@ func SubmitTask(
 		return "", err
 	}
 
-	return run.GetID(), nil
+	return workflowRun.GetID(), nil
 
 }
