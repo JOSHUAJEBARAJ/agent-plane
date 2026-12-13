@@ -9,6 +9,14 @@ var TasksSubmitted = prometheus.NewCounter(
 	},
 )
 
+var HTTPRequestsTotal = prometheus.NewCounterVec(
+	prometheus.CounterOpts{
+		Name: "agentplane_http_requests_total",
+		Help: "Total number of HTTP requests",
+	},
+	[]string{"method", "status"},
+)
+
 func InitMetrics() {
-	prometheus.MustRegister(TasksSubmitted)
+	prometheus.MustRegister(TasksSubmitted, HTTPRequestsTotal)
 }

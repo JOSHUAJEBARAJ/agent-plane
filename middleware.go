@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -68,6 +69,10 @@ func LoggingMiddleware(next http.Handler) http.Handler {
 		}
 
 		next.ServeHTTP(writer, r)
+		HTTPRequestsTotal.WithLabelValues(
+			r.Method,
+			strconv.Itoa(writer.StatusCode),
+		).Inc()
 
 		slog.Info("HTTP request completed",
 			"request_id", requestID,
