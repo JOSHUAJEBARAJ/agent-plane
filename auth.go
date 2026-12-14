@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"fmt"
+	"net/http"
 	"os"
 	"strings"
 )
@@ -63,4 +64,33 @@ func AuthenticateAPIKey(
 	}
 
 	return "", false
+}
+
+func AuthMiddleware(
+	keys map[string][32]byte,
+	next http.Handler,
+) http.Handler {
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+
+		header := r.Header.Get("Authorization")
+
+		scheme, apiKey, ok := strings.Cut(header, " ")
+
+		if !ok || !strings.EqualFold(scheme, "Bearer") || apiKey == "" {
+			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+			return
+		}
+
+		userID, valid := AuthenticateAPIKey(apiKey, keys)
+
+		if !valid {
+			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+			return
+		}
+
+		ctx := context.WithValue(r.Context(), userIDKey, userID)
+
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
 }
