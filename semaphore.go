@@ -271,3 +271,19 @@ func WaitForPermit(ctx workflow.Context) error {
 
 	return ctx.Err()
 }
+
+func ReleasePermit(
+	ctx workflow.Context,
+	request PermitRequest,
+) error {
+
+	future := workflow.SignalExternalWorkflow(
+		ctx,
+		SemaphoreWorkflowID,
+		"",
+		"release_permit",
+		request,
+	)
+
+	return future.Get(ctx, nil)
+}
