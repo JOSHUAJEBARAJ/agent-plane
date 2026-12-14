@@ -12,12 +12,19 @@ import (
 	"go.temporal.io/sdk/converter"
 )
 
-func GenerateTaskID(idempotencyKey string) string {
+func GenerateTaskID(userID, idempotencyKey string) string {
 	if idempotencyKey == "" {
 		return "agent-" + uuid.NewString()
 	}
 
-	hash := sha256.Sum256([]byte(idempotencyKey))
+	input := fmt.Sprintf(
+		"%d:%s:%s",
+		len(userID),
+		userID,
+		idempotencyKey,
+	)
+
+	hash := sha256.Sum256([]byte(input))
 
 	return "agent-" + hex.EncodeToString(hash[:])
 }

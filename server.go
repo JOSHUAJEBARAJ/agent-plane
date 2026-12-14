@@ -244,15 +244,6 @@ func (api *APIServer) HandleSubmitTask(
 
 	// send the request to the pass
 	// taskID := fmt.Sprintf("agent-%d", time.Now().UnixNano())
-	idempotencyKey := r.Header.Get("Idempotency-Key")
-	taskID := GenerateTaskID(idempotencyKey)
-
-	// generate the request fingerprint
-	fingerprint, err := GenerateRequestFingerprint(req)
-	if err != nil {
-		WriteAPIError(w, err)
-		return
-	}
 
 	// retrive the authenticated user
 
@@ -262,6 +253,17 @@ func (api *APIServer) HandleSubmitTask(
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
+	idempotencyKey := r.Header.Get("Idempotency-Key")
+
+	taskID := GenerateTaskID(ownerID, idempotencyKey)
+
+	// generate the request fingerprint
+	fingerprint, err := GenerateRequestFingerprint(req)
+	if err != nil {
+		WriteAPIError(w, err)
+		return
+	}
+
 	taskID, err = SubmitTask(
 		r.Context(),
 		api.temporalClient,
