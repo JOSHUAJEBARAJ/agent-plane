@@ -6,6 +6,9 @@ import (
 	"os"
 	"time"
 
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 	"go.temporal.io/sdk/activity"
 )
 
@@ -50,15 +53,41 @@ func CallLLMActivity(
 	tools []Tool,
 ) (LLMResult, error) {
 
+	ctx, span := otel.Tracer("agentplane-llm").Start(ctx, "llm.call")
+	defer span.End()
+
 	baseURL := os.Getenv("LLM_BASE_URL")
 	apiKey := os.Getenv("LLM_API_KEY")
 	model := os.Getenv("LLM_MODEL")
 
 	if baseURL == "" || apiKey == "" || model == "" {
-		return LLMResult{}, fmt.Errorf("missing LLM configuration")
+		err := fmt.Errorf("missing LLM configuration")
+
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "Invalid LLM configuration")
+
+		return LLMResult{}, err
+	}
+	// set the attribute
+
+	span.SetAttributes(
+		attribute.String("llm.model", os.Getenv("LLM_MODEL")),
+	)
+	// 1. Call the LLM
+	result, err := chat(ctx, baseURL, apiKey, model, messages, tools)
+
+	// 2. Check for errors
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "LLM request failed")
+		return LLMResult{}, err
 	}
 
-	return chat(ctx, baseURL, apiKey, model, messages, tools)
+	span.SetAttributes(
+		attribute.Int("llm.tokens.total", result.Usage.TotalTokens),
+	)
+
+	return result, nil
 }
 
 func ExecuteToolActivity(
