@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net/http"
 	"sync"
 	"time"
 
@@ -34,4 +35,30 @@ func (r *UserRateLimiter) GetLimiter(userID string) *rate.Limiter {
 	}
 
 	return limiter
+}
+
+func RateLimitMiddleware(
+	limiter *UserRateLimiter,
+	next http.HandlerFunc,
+) http.HandlerFunc {
+
+	return func(w http.ResponseWriter, r *http.Request) {
+
+		userID, ok := GetUserID(r.Context())
+
+		if !ok {
+			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+			return
+		}
+
+		userLimiter := limiter.GetLimiter(userID)
+
+		if !userLimiter.Allow() {
+			http.Error(w, "Too many requests",
+				http.StatusTooManyRequests)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	}
 }

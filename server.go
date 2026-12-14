@@ -715,12 +715,13 @@ func RunServer() error {
 	api := &APIServer{
 		temporalClient: c,
 	}
+	limiter := NewUserRateLimiter()
 	mux := http.NewServeMux()
 
 	mux.Handle("GET /metrics", promhttp.Handler())
 	mux.HandleFunc("GET /healthz", api.HandleHealth)
 
-	mux.HandleFunc("POST /tasks", api.HandleSubmitTask)
+	mux.HandleFunc("POST /tasks", RateLimitMiddleware(limiter, api.HandleSubmitTask))
 
 	mux.HandleFunc(
 		"GET /tasks/{id}",
