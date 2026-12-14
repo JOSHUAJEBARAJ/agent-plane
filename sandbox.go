@@ -303,9 +303,26 @@ func (s *SandboxManager) WriteFile(
 	content string,
 ) error {
 	// shows me the last path add it to the header
-	filename := path.Base(filePath)
-	// remove the file name so we can use it as destination
-	dir := path.Dir(filePath)
+	// filename := path.Base(filePath)
+	// // remove the file name so we can use it as destination
+	// dir := path.Dir(filePath)
+	// here we are validating whether the write path is /workspace or not
+	safePath, err := ValidateWorkspacePath(filePath)
+	if err != nil {
+		return err
+	}
+
+	filename := path.Base(safePath)
+	dir := path.Dir(safePath)
+	// check whether the directory is symlink if yes what its resolving to
+	// we are keeping the /workspace as the trusted valid
+	if dir != "/workspace" {
+		dir, err = s.ResolveWorkspacePath(ctx, id, dir)
+		if err != nil {
+			return err
+		}
+	}
+
 	// in memory tar file
 	var buf bytes.Buffer
 
@@ -384,6 +401,14 @@ func (s *SandboxManager) ReadFile(
 	}
 	if header.Typeflag != tar.TypeReg {
 		return "", fmt.Errorf("not a regular file: %s", filePath)
+	}
+	const maxFileSize = 1024 * 1024 // 1 MiB
+
+	if header.Size > maxFileSize {
+		return "", fmt.Errorf(
+			"file exceeds maximum allowed size of %d bytes",
+			maxFileSize,
+		)
 	}
 
 	data, err := io.ReadAll(tr)
