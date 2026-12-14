@@ -22,12 +22,14 @@ func (r PermitRequest) Key() string {
 
 func SemaphoreWorkflow(ctx workflow.Context, capacity int) error {
 
+	// 1. Initialize semaphore state
 	state := SemaphoreState{
 		Capacity: capacity,
 		Holders:  make(map[string]PermitRequest),
 		Queue:    []PermitRequest{},
 	}
 
+	// 2. Register query handler
 	err := workflow.SetQueryHandler(
 		ctx,
 		"semaphore_state",
@@ -40,8 +42,62 @@ func SemaphoreWorkflow(ctx workflow.Context, capacity int) error {
 		return err
 	}
 
-	// keeps the workflow alive without continuously consuming CPU.
-	return workflow.Await(ctx, func() bool {
-		return false
-	})
+	// 3. Create signal channels
+	acquireChannel := workflow.GetSignalChannel(
+		ctx,
+		"acquire_permit",
+	)
+
+	releaseChannel := workflow.GetSignalChannel(
+		ctx,
+		"release_permit",
+	)
+
+	// 4. Create selector
+	selector := workflow.NewSelector(ctx)
+
+	// 5. Register acquire callback
+	selector.AddReceive(
+		acquireChannel,
+		func(c workflow.ReceiveChannel, more bool) {
+
+			var request PermitRequest
+
+			c.Receive(ctx, &request)
+
+			workflow.GetLogger(ctx).Info(
+				"Acquire request received",
+				"agent", request.Key(),
+			)
+		},
+	)
+
+	// 6. Register release callback
+	selector.AddReceive(
+		releaseChannel,
+		func(c workflow.ReceiveChannel, more bool) {
+
+			var request PermitRequest
+
+			c.Receive(ctx, &request)
+
+			workflow.GetLogger(ctx).Info(
+				"Release request received",
+				"agent", request.Key(),
+			)
+		},
+	)
+
+	// 7. Register cancellation callback
+	selector.AddReceive(
+		ctx.Done(),
+		func(c workflow.ReceiveChannel, more bool) {},
+	)
+
+	// 8. Continuously listen for incoming signals
+	for ctx.Err() == nil {
+		selector.Select(ctx)
+	}
+
+	return ctx.Err()
 }
