@@ -96,6 +96,13 @@ func ExecuteToolActivity(
 	toolCall ToolCall,
 ) (string, error) {
 
+	ctx, span := otel.Tracer("agentplane").Start(ctx, "tool.execute")
+	defer span.End()
+
+	span.SetAttributes(
+		attribute.String("tool.name", toolCall.Function.Name),
+	)
+
 	logger := activity.GetLogger(ctx)
 
 	logger.Info("Tool execution started",
@@ -126,6 +133,9 @@ func ExecuteToolActivity(
 
 	cli, err := NewClient()
 	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "Docker connection failed")
+
 		return "", err
 	}
 	defer cli.Close()
@@ -137,6 +147,7 @@ func ExecuteToolActivity(
 	registeredTool, exists := registry[toolCall.Function.Name]
 
 	if !exists {
+		span.SetStatus(codes.Error, "Unknown tool")
 		return "Error: unknown tool", nil
 	}
 
@@ -174,6 +185,9 @@ func ExecuteToolActivity(
 	)
 	// We're deliberately converting handler errors into tool results so the LLM can inspect them and decide what to do next.
 	if err != nil {
+		// we are sending the error to the tracer to track
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "Tool execution failed")
 		return "Error: " + err.Error(), nil
 	}
 	status = "success"
