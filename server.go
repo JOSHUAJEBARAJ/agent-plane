@@ -714,37 +714,50 @@ func RunServer() error {
 		temporalClient: c,
 	}
 	mux := http.NewServeMux()
+
 	mux.Handle("GET /metrics", promhttp.Handler())
 	mux.HandleFunc("GET /healthz", api.HandleHealth)
+
 	mux.HandleFunc("POST /tasks", api.HandleSubmitTask)
-	mux.HandleFunc("GET /tasks/{id}", api.HandleGetTask)
+
+	mux.HandleFunc(
+		"GET /tasks/{id}",
+		RequireTaskOwner(c, api.HandleGetTask),
+	)
+
 	mux.HandleFunc(
 		"POST /tasks/{id}/cancel",
-		api.HandleCancelTask,
+		RequireTaskOwner(c, api.HandleCancelTask),
 	)
+
 	mux.HandleFunc(
 		"POST /tasks/{id}/instructions",
-		api.HandleInstruction,
+		RequireTaskOwner(c, api.HandleInstruction),
 	)
+
 	mux.HandleFunc(
 		"GET /tasks/{id}/artifacts",
-		api.HandleListArtifacts,
+		RequireTaskOwner(c, api.HandleListArtifacts),
 	)
+
 	mux.HandleFunc(
 		"POST /tasks/{id}/upload",
-		api.HandleUpload,
+		RequireTaskOwner(c, api.HandleUpload),
 	)
+
 	mux.HandleFunc(
 		"GET /tasks/{id}/download",
-		api.HandleDownload,
+		RequireTaskOwner(c, api.HandleDownload),
 	)
+
 	mux.HandleFunc(
 		"POST /tasks/{id}/preview",
-		api.HandleStartPreview,
+		RequireTaskOwner(c, api.HandleStartPreview),
 	)
+
 	mux.HandleFunc(
 		"DELETE /tasks/{id}/preview",
-		api.HandleStopPreview,
+		RequireTaskOwner(c, api.HandleStopPreview),
 	)
 
 	server := &http.Server{
