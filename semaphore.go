@@ -100,13 +100,37 @@ func SemaphoreWorkflow(ctx workflow.Context, capacity int) error {
 		func(c workflow.ReceiveChannel, more bool) {
 
 			var request PermitRequest
-
 			c.Receive(ctx, &request)
 
+			key := request.Key()
+
+			// Check whether the agent holds a permit
+			if _, exists := state.Holders[key]; !exists {
+				return
+			}
+
+			// Release the permit
+			delete(state.Holders, key)
+
 			workflow.GetLogger(ctx).Info(
-				"Release request received",
-				"agent", request.Key(),
+				"Permit released",
+				"agent", key,
 			)
+
+			// Grant the permit to the next waiting agent
+			if len(state.Queue) > 0 {
+
+				next := state.Queue[0]
+
+				state.Queue = state.Queue[1:]
+
+				state.Holders[next.Key()] = next
+
+				workflow.GetLogger(ctx).Info(
+					"Permit granted",
+					"agent", next.Key(),
+				)
+			}
 		},
 	)
 
