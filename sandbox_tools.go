@@ -25,58 +25,57 @@ type ListFilesArguments struct {
 	Path string `json:"path"`
 }
 
-func NewListFilesHandler(
-	manager *SandboxManager,
-	sandboxID string,
+ffunc NewListFilesHandler(
+    manager *SandboxManager,
+    sandboxID string,
 ) ToolHandler {
 
-	return func(ctx context.Context, arguments string) (string, error) {
+    return func(ctx context.Context, arguments string) (string, error) {
 
-		var args ListFilesArguments
+        var args ListFilesArguments
 
-		err := json.Unmarshal([]byte(arguments), &args)
-		if err != nil {
-			return "", err
-		}
+        err := DecodeToolArguments(arguments, &args)
+        if err != nil {
+            return "", err
+        }
 
-		// validate the path
+        requestedPath := args.Path
 
-		requestedPath := args.Path
+        if requestedPath == "" || requestedPath == "." {
+            requestedPath = "/workspace"
+        }
 
-		if requestedPath == "" || requestedPath == "." {
-			requestedPath = "/workspace"
-		}
+        safePath := "/workspace"
 
-		safePath := "/workspace"
+        if path.Clean(requestedPath) != "/workspace" {
+            safePath, err = manager.ResolveWorkspacePath(
+                ctx,
+                sandboxID,
+                requestedPath,
+            )
 
-		if path.Clean(requestedPath) != "/workspace" {
-			safePath, err = manager.ResolveWorkspacePath(
-				ctx,
-				sandboxID,
-				requestedPath,
-			)
+            if err != nil {
+                return "", err
+            }
+        }
 
-			if err != nil {
-				return "", err
-			}
-		}
+        result, err := manager.ExecuteCommand(
+            ctx,
+            sandboxID,
+            []string{"ls", "-la", "--", safePath},
+        )
 
-		result, err := manager.ExecuteCommand(
-			ctx,
-			sandboxID,
-			[]string{"ls", "-la", "--", safePath},
-		)
-		if err != nil {
-			return "", err
-		}
+        if err != nil {
+            return "", err
+        }
 
-		data, err := json.Marshal(result)
-		if err != nil {
-			return "", err
-		}
+        data, err := json.Marshal(result)
+        if err != nil {
+            return "", err
+        }
 
-		return string(data), nil
-	}
+        return string(data), nil
+    }
 }
 
 func NewStartBackgroundCommandHandler(
