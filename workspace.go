@@ -161,9 +161,12 @@ func NewRegisterArtifactHandler(
 
 		var args RegisterArtifactArguments
 
-		err := json.Unmarshal([]byte(arguments), &args)
-		if err != nil {
+		if err := DecodeToolArguments(arguments, &args); err != nil {
 			return "", err
+		}
+
+		if strings.TrimSpace(args.Path) == "" {
+			return "", fmt.Errorf("path is required")
 		}
 
 		artifact, err := manager.GetArtifactMetadata(
@@ -172,6 +175,7 @@ func NewRegisterArtifactHandler(
 			args.Path,
 			args.Description,
 		)
+
 		if err != nil {
 			return "", err
 		}
