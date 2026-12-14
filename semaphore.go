@@ -77,6 +77,17 @@ func SemaphoreWorkflow(ctx workflow.Context, capacity int) error {
 
 				state.Holders[key] = request
 
+				// notify the agent workflow
+				err := NotifyPermitGranted(ctx, request)
+
+				if err != nil {
+					workflow.GetLogger(ctx).Error(
+						"Failed to notify agent",
+						"agent", key,
+						"error", err,
+					)
+				}
+
 				workflow.GetLogger(ctx).Info(
 					"Acquire request received",
 					"agent", request.Key(),
@@ -126,6 +137,16 @@ func SemaphoreWorkflow(ctx workflow.Context, capacity int) error {
 
 				state.Holders[next.Key()] = next
 
+				err := NotifyPermitGranted(ctx, request)
+
+				if err != nil {
+					workflow.GetLogger(ctx).Error(
+						"Failed to notify agent",
+						"agent", key,
+						"error", err,
+					)
+				}
+
 				workflow.GetLogger(ctx).Info(
 					"Permit granted",
 					"agent", next.Key(),
@@ -146,4 +167,20 @@ func SemaphoreWorkflow(ctx workflow.Context, capacity int) error {
 	}
 
 	return ctx.Err()
+}
+
+func NotifyPermitGranted(
+	ctx workflow.Context,
+	request PermitRequest,
+) error {
+
+	future := workflow.SignalExternalWorkflow(
+		ctx,
+		request.WorkflowID,
+		request.RunID,
+		"permit_granted",
+		request,
+	)
+
+	return future.Get(ctx, nil)
 }
