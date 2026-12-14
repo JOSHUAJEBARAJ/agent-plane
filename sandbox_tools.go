@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path"
+	"strings"
 	"time"
 )
 
@@ -114,9 +115,14 @@ func NewReadFileHandler(
 
 		var args ReadFileArguments
 
-		err := json.Unmarshal([]byte(arguments), &args)
-		if err != nil {
+		if err := DecodeToolArguments(arguments, &args); err != nil {
 			return "", err
+		}
+
+		// check for path
+		// Validate required field
+		if strings.TrimSpace(args.Path) == "" {
+			return "", fmt.Errorf("path is required")
 		}
 
 		content, err := manager.ReadFile(
