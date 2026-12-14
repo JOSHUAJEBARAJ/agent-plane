@@ -20,6 +20,7 @@ import (
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/interceptor"
 )
 
 type APIServer struct {
@@ -622,23 +623,6 @@ func (api *APIServer) HandleStopPreview(
 
 func RunServer() error {
 
-	// create the client
-
-	c, err := client.Dial(client.Options{
-		HostPort: "localhost:7233",
-	})
-
-	if err != nil {
-		return fmt.Errorf("connect to Temporal: %w", err)
-	}
-
-	defer c.Close()
-	// Initalze the metrics
-
-	InitMetrics()
-
-	// init tracing
-
 	provider, err := InitTracing(
 		context.Background(),
 		"agentplane-api",
@@ -660,6 +644,35 @@ func RunServer() error {
 	if err != nil {
 		return fmt.Errorf("failed to initialize tracing: %w", err)
 	}
+
+	// add the interceptor
+
+	tracingInterceptor, err := NewTemporalTracingInterceptor()
+	if err != nil {
+		return fmt.Errorf(
+			"failed to create tracing interceptor: %w", err,
+		)
+	}
+
+	// create the client
+
+	c, err := client.Dial(client.Options{
+		HostPort: "localhost:7233",
+		Interceptors: []interceptor.ClientInterceptor{
+			tracingInterceptor,
+		},
+	})
+
+	if err != nil {
+		return fmt.Errorf("connect to Temporal: %w", err)
+	}
+
+	defer c.Close()
+	// Initalze the metrics
+
+	InitMetrics()
+
+	// init tracing
 
 	api := &APIServer{
 		temporalClient: c,
@@ -704,6 +717,7 @@ func RunServer() error {
 			LoggingMiddleware(mux),
 			"agentplane-http",
 		),
+
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      120 * time.Second,

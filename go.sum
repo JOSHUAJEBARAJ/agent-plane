@@ -274,6 +274,8 @@ go.temporal.io/api v1.64.4/go.mod h1:acM0I9WPuYg8W3Pd9jOZvEgi7mRUttUQ4+e7fowKVnM
 go.temporal.io/sdk v1.12.0/go.mod h1:lSp3lH1lI0TyOsus0arnO3FYvjVXBZGi/G7DjnAnm6o=
 go.temporal.io/sdk v1.53.0 h1:Jhlp86xuTHurPGLRH9GPMerezqobdng56lCGl2Yc4ac=
 go.temporal.io/sdk v1.53.0/go.mod h1:H0KRRzQ/L5EZwtVOIsOyqq16Gm/1meYGJhzwBCZ+lkk=
+go.temporal.io/sdk/contrib/opentelemetry v0.9.0 h1:GDPLQrU/QJCnIzhSX6f3KCA8aoeEQpH214Cl30ZMVSo=
+go.temporal.io/sdk/contrib/opentelemetry v0.9.0/go.mod h1:feY89HhlQmfpl4pGapBy8bW+bgPlDgyQphYkAV1FRJc=
 go.temporal.io/sdk/contrib/tally v0.2.0 h1:XnTJIQcjOv+WuCJ1u8Ve2nq+s2H4i/fys34MnWDRrOo=
 go.temporal.io/sdk/contrib/tally v0.2.0/go.mod h1:1kpSuCms/tHeJQDPuuKkaBsMqfHnIIRnCtUYlPNXxuE=
 go.uber.org/atomic v1.4.0/go.mod h1:gD2HeocX3+yG+ygLZcrzQJaqmWj9AIm7n08wl/qW/PE=

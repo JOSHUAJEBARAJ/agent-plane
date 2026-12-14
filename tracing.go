@@ -9,6 +9,8 @@ import (
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
+	"go.temporal.io/sdk/contrib/opentelemetry"
+	"go.temporal.io/sdk/interceptor"
 )
 
 func InitTracing(ctx context.Context, serviceName string) (*sdktrace.TracerProvider, error) {
@@ -42,4 +44,12 @@ func InitTracing(ctx context.Context, serviceName string) (*sdktrace.TracerProvi
 	)
 
 	return provider, nil
+}
+
+func NewTemporalTracingInterceptor() (interceptor.Interceptor, error) {
+	return opentelemetry.NewTracingInterceptor(
+		opentelemetry.TracerOptions{
+			Tracer: otel.Tracer("agentplane-temporal"),
+		},
+	)
 }
