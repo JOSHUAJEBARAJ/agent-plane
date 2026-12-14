@@ -65,10 +65,32 @@ func SemaphoreWorkflow(ctx workflow.Context, capacity int) error {
 
 			c.Receive(ctx, &request)
 
-			workflow.GetLogger(ctx).Info(
-				"Acquire request received",
-				"agent", request.Key(),
-			)
+			key := request.Key()
+
+			// Check whether the agent already holds a permit
+			if _, exists := state.Holders[key]; exists {
+				return
+			}
+
+			// Check available capacity
+			if len(state.Holders) < state.Capacity {
+
+				state.Holders[key] = request
+
+				workflow.GetLogger(ctx).Info(
+					"Acquire request received",
+					"agent", request.Key(),
+				)
+			} else {
+
+				state.Queue = append(state.Queue, request)
+
+				workflow.GetLogger(ctx).Info(
+					"Agent queued",
+					"agent", key,
+				)
+
+			}
 		},
 	)
 
