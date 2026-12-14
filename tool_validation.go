@@ -7,7 +7,18 @@ import (
 	"strings"
 )
 
+const MaxToolArgumentSize = 8 * 1024 * 1024
+
 func DecodeToolArguments(arguments string, target any) error {
+
+	if len(arguments) > MaxToolArgumentSize {
+		return fmt.Errorf("tool arguments exceed size limit")
+	}
+
+	arguments = strings.TrimSpace(arguments)
+	if !strings.HasPrefix(arguments, "{") {
+		return fmt.Errorf("tool arguments must be a JSON object")
+	}
 	decoder := json.NewDecoder(strings.NewReader(arguments))
 
 	decoder.DisallowUnknownFields()
