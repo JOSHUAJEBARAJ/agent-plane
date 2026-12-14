@@ -1,10 +1,13 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/interceptor"
 	temporallog "go.temporal.io/sdk/log"
 	"go.temporal.io/sdk/worker"
 )
@@ -20,10 +23,42 @@ func RunWorker() error {
 
 	defer closer.Close()
 
+	// tracking
+	provider, err := InitTracing(
+		context.Background(),
+		"agentplane-worker",
+	)
+
+	if err != nil {
+		return fmt.Errorf("failed to initialize tracing: %w", err)
+	}
+
+	defer func() {
+		shutdownCtx, cancel := context.WithTimeout(
+			context.Background(),
+			5*time.Second,
+		)
+		defer cancel()
+
+		if err := provider.Shutdown(shutdownCtx); err != nil {
+			slog.Error("Failed to shut down tracing", "error", err)
+		}
+	}()
+
+	tracingInterceptor, err := NewTemporalTracingInterceptor()
+
+	if err != nil {
+		return fmt.Errorf("failed to create tracing interceptor: %w", err)
+	}
+
 	c, err := client.Dial(client.Options{
 		HostPort:       "localhost:7233",
 		Logger:         temporallog.NewStructuredLogger(slog.Default()),
 		MetricsHandler: metricsHandler,
+
+		Interceptors: []interceptor.ClientInterceptor{
+			tracingInterceptor,
+		},
 	})
 	if err != nil {
 		return fmt.Errorf("failed to connect to Temporal: %w", err)
