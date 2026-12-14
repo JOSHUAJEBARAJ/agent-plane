@@ -88,16 +88,24 @@ func NewStartBackgroundCommandHandler(
 
 		var args ExecuteCommandArguments
 
-		err := json.Unmarshal([]byte(arguments), &args)
-		if err != nil {
+		if err := DecodeToolArguments(arguments, &args); err != nil {
 			return "", err
 		}
 
-		err = manager.StartBackgroundCommand(
+		if len(args.Cmd) == 0 {
+			return "", fmt.Errorf("command cannot be empty")
+		}
+
+		if strings.TrimSpace(args.Cmd[0]) == "" {
+			return "", fmt.Errorf("executable name cannot be empty")
+		}
+
+		err := manager.StartBackgroundCommand(
 			ctx,
 			sandboxID,
 			args.Cmd,
 		)
+
 		if err != nil {
 			return "", err
 		}
@@ -138,12 +146,16 @@ func NewReadFileHandler(
 	}
 }
 
-func NewExecuteCommandHandler(manager *SandboxManager, sandboxID string) ToolHandler {
+func NewExecuteCommandHandler(
+	manager *SandboxManager,
+	sandboxID string,
+) ToolHandler {
+
 	return func(ctx context.Context, arguments string) (string, error) {
 
 		var args ExecuteCommandArguments
-		err := json.Unmarshal([]byte(arguments), &args)
-		if err != nil {
+
+		if err := DecodeToolArguments(arguments, &args); err != nil {
 			return "", err
 		}
 
@@ -151,15 +163,19 @@ func NewExecuteCommandHandler(manager *SandboxManager, sandboxID string) ToolHan
 			return "", fmt.Errorf("command cannot be empty")
 		}
 
+		if strings.TrimSpace(args.Cmd[0]) == "" {
+			return "", fmt.Errorf("executable name cannot be empty")
+		}
+
 		prefix := []string{
 			"timeout",
 			"--kill-after=5s",
 			"30s",
+			"--",
 		}
 
 		wrappedCmd := append(prefix, args.Cmd...)
 
-		// add the timeout
 		execCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
 		defer cancel()
 
@@ -178,8 +194,7 @@ func NewExecuteCommandHandler(manager *SandboxManager, sandboxID string) ToolHan
 			return "", err
 		}
 
-		return string(data), err
-
+		return string(data), nil
 	}
 }
 
