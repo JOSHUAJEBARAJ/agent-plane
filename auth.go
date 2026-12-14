@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/subtle"
 	"fmt"
 	"os"
 	"strings"
@@ -42,4 +43,24 @@ func LoadAPIKeys() (map[string][32]byte, error) {
 	}
 
 	return keys, nil
+}
+
+func AuthenticateAPIKey(
+	apiKey string,
+	keys map[string][32]byte,
+) (string, bool) {
+
+	providedHash := sha256.Sum256([]byte(apiKey))
+
+	for userID, storedHash := range keys {
+		// to prevent the TIMING Attack
+		if subtle.ConstantTimeCompare(
+			providedHash[:],
+			storedHash[:],
+		) == 1 {
+			return userID, true
+		}
+	}
+
+	return "", false
 }
