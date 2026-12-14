@@ -239,6 +239,21 @@ func (s *SandboxManager) ExecuteCommand(
 	}
 	defer attachResp.Close()
 
+	// make the stdcopy as the context aware
+
+	done := make(chan struct{})
+	defer close(done)
+
+	go func() {
+		select {
+		case <-ctx.Done():
+			attachResp.Close()
+
+		case <-done:
+			return
+		}
+	}()
+
 	// reading from the stream
 	const maxOutputSize = 1024 * 1024
 
@@ -250,6 +265,13 @@ func (s *SandboxManager) ExecuteCommand(
 		stderr,
 		attachResp.Reader,
 	)
+	// When the context expires, our watcher closes the Docker connection. Consequently, StdCopy() might return an errror so we want to capture it
+	if ctx.Err() != nil {
+		return CommandResult{}, fmt.Errorf(
+			"command execution interrupted: %w",
+			ctx.Err(),
+		)
+	}
 
 	if err != nil {
 		return CommandResult{}, fmt.Errorf("read exec output: %w", err)

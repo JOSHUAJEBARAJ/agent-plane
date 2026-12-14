@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 )
 
 type ExecuteCommandArguments struct {
@@ -116,10 +117,28 @@ func NewExecuteCommandHandler(manager *SandboxManager, sandboxID string) ToolHan
 		if err != nil {
 			return "", err
 		}
+
+		if len(args.Cmd) == 0 {
+			return "", fmt.Errorf("command cannot be empty")
+		}
+
+		prefix := []string{
+			"timeout",
+			"--kill-after=5s",
+			"30s",
+			"--",
+		}
+
+		wrappedCmd := append(prefix, args.Cmd...)
+
+		// add the timeout
+		execCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
+		defer cancel()
+
 		result, err := manager.ExecuteCommand(
-			ctx,
+			execCtx,
 			sandboxID,
-			args.Cmd,
+			wrappedCmd,
 		)
 
 		if err != nil {
