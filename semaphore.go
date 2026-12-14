@@ -14,6 +14,7 @@ type SemaphoreState struct {
 	Capacity int
 	Holders  map[string]PermitRequest
 	Queue    []PermitRequest
+	Released map[string]bool
 }
 
 func (r PermitRequest) Key() string {
@@ -27,6 +28,7 @@ func SemaphoreWorkflow(ctx workflow.Context, capacity int) error {
 		Capacity: capacity,
 		Holders:  make(map[string]PermitRequest),
 		Queue:    []PermitRequest{},
+		Released: make(map[string]bool),
 	}
 
 	// 2. Register query handler
@@ -66,6 +68,12 @@ func SemaphoreWorkflow(ctx workflow.Context, capacity int) error {
 			c.Receive(ctx, &request)
 
 			key := request.Key()
+
+			// if its already process then don't do it
+
+			if state.Released[key] {
+				return
+			}
 
 			// Check whether the agent already holds a permit
 			if _, exists := state.Holders[key]; exists {
@@ -117,6 +125,7 @@ func SemaphoreWorkflow(ctx workflow.Context, capacity int) error {
 			c.Receive(ctx, &request)
 
 			key := request.Key()
+			state.Released[key] = true
 
 			// Check whether the agent holds a permit
 			if _, exists := state.Holders[key]; !exists {
