@@ -23,6 +23,9 @@ func LoadAPIKeys() (map[string][32]byte, error) {
 	// user name and api key sha
 	keys := make(map[string][32]byte)
 
+	// seen hashes
+	seenHashes := make(map[[32]byte]bool)
+
 	raw := os.Getenv("AGENTPLANE_API_KEYS")
 
 	if raw == "" {
@@ -39,6 +42,13 @@ func LoadAPIKeys() (map[string][32]byte, error) {
 		if _, exists := keys[userID]; exists {
 			return nil, fmt.Errorf("duplicate user ID")
 		}
+		hash := sha256.Sum256([]byte(apiKey))
+
+		if seenHashes[hash] {
+			return nil, fmt.Errorf("duplicate API key")
+		}
+
+		seenHashes[hash] = true
 
 		keys[userID] = sha256.Sum256([]byte(apiKey))
 	}
