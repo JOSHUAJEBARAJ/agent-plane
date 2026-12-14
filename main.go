@@ -257,6 +257,7 @@ func main() {
 			prompt,
 			requiresUpload,
 			"",
+			"",
 		)
 
 		if err != nil {
