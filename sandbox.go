@@ -21,9 +21,11 @@ import (
 )
 
 type CommandResult struct {
-	Stdout   string
-	Stderr   string
-	ExitCode int
+	Stdout          string
+	Stderr          string
+	ExitCode        int
+	StdoutTruncated bool `json:"stdout_truncated"`
+	StderrTruncated bool `json:"stderr_truncated"`
 }
 
 func NewClient() (*client.Client, error) {
@@ -238,12 +240,14 @@ func (s *SandboxManager) ExecuteCommand(
 	defer attachResp.Close()
 
 	// reading from the stream
-	var stdout bytes.Buffer
-	var stderr bytes.Buffer
+	const maxOutputSize = 1024 * 1024
+
+	stdout := NewBoundedBuffer(maxOutputSize)
+	stderr := NewBoundedBuffer(maxOutputSize)
 
 	_, err = stdcopy.StdCopy(
-		&stdout,
-		&stderr,
+		stdout,
+		stderr,
 		attachResp.Reader,
 	)
 
@@ -261,9 +265,11 @@ func (s *SandboxManager) ExecuteCommand(
 	}
 
 	return CommandResult{
-		Stdout:   stdout.String(),
-		Stderr:   stderr.String(),
-		ExitCode: inspectResp.ExitCode,
+		Stdout:          stdout.String(),
+		Stderr:          stderr.String(),
+		ExitCode:        inspectResp.ExitCode,
+		StdoutTruncated: stdout.Truncated(),
+		StderrTruncated: stderr.Truncated(),
 	}, nil
 
 }
