@@ -67,6 +67,10 @@ func SubmitTask(
 		return taskID, nil
 	}
 
+	// Increase only for the original one
+
+	TasksSubmitted.Inc()
+
 	return workflowRun.GetID(), nil
 
 }

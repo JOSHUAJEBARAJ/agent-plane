@@ -282,7 +282,7 @@ func (api *APIServer) HandleSubmitTask(
 	)
 
 	// increament the success task
-	TasksSubmitted.Inc()
+	//TasksSubmitted.Inc()
 	response := SubmitTaskResponse{
 		TaskID: taskID,
 		Status: "accepted",
