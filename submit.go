@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"net/http"
 
 	enumspb "go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/serviceerror"
@@ -50,6 +51,19 @@ func SubmitTask(
 		// check the error is service Workflow already started error or not
 		if !errors.As(err, &alreadyStarted) {
 			return "", err
+		}
+		// Verify ownership of the existing task.
+		existingOwner, err := GetTaskOwner(ctx, c, taskID)
+
+		if err != nil {
+			return "", err
+		}
+
+		if existingOwner != ownerID {
+			return "", &APIError{
+				StatusCode: http.StatusNotFound,
+				Message:    "Task not found",
+			}
 		}
 
 		existingFingerprint, err := GetExistingFingerprint(
