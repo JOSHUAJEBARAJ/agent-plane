@@ -59,16 +59,21 @@ func (s *SandboxManager) CreateWorkspace(
 	return resp.Volume.Name, nil
 }
 
-func (s *SandboxManager) ResolveArtifactPath(
+func (s *SandboxManager) ResolveWorkspacePath(
 	ctx context.Context,
 	sandboxID string,
 	filePath string,
 ) (string, error) {
 
+	safePath, err := ValidateWorkspacePath(filePath)
+	if err != nil {
+		return "", err
+	}
+
 	result, err := s.ExecuteCommand(
 		ctx,
 		sandboxID,
-		[]string{"realpath", "-e", "--", filePath},
+		[]string{"realpath", "-e", "--", safePath},
 	)
 
 	if err != nil {
@@ -76,13 +81,17 @@ func (s *SandboxManager) ResolveArtifactPath(
 	}
 
 	if result.ExitCode != 0 {
-		return "", fmt.Errorf("invalid artifact path: %s", result.Stderr)
+		return "", fmt.Errorf("invalid workspace path: %s", result.Stderr)
 	}
 
-	resolvedPath := strings.TrimSpace(result.Stdout)
+	if result.StdoutTruncated {
+		return "", fmt.Errorf("resolved path truncated")
+	}
+
+	resolvedPath := strings.TrimSuffix(result.Stdout, "\n")
 
 	if !strings.HasPrefix(resolvedPath, "/workspace/") {
-		return "", fmt.Errorf("artifact must be inside /workspace")
+		return "", fmt.Errorf("path outside workspace")
 	}
 
 	return resolvedPath, nil
@@ -95,7 +104,7 @@ func (s *SandboxManager) GetArtifactMetadata(
 	description string,
 ) (Artifact, error) {
 
-	resolvedPath, err := s.ResolveArtifactPath(
+	resolvedPath, err := s.ResolveWorkspacePath(
 		ctx, sandboxID, filePath,
 	)
 	if err != nil {

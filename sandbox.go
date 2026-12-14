@@ -354,11 +354,18 @@ func (s *SandboxManager) ReadFile(
 	filePath string,
 ) (string, error) {
 
+	// validate the path
+
+	safePath, err := s.ResolveWorkspacePath(ctx, id, filePath)
+	if err != nil {
+		return "", err
+	}
+
 	resp, err := s.docker.CopyFromContainer(
 		ctx,
 		id,
 		client.CopyFromContainerOptions{
-			SourcePath: filePath,
+			SourcePath: safePath,
 		},
 	)
 	if err != nil {

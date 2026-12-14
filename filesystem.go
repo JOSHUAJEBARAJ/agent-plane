@@ -7,6 +7,8 @@ import (
 )
 
 func ValidateWorkspacePath(filePath string) (string, error) {
+
+	// check whether we are sending file name only or the whole path if we are senind the file name only like input.csv we will append the folder name
 	if !path.IsAbs(filePath) {
 		filePath = path.Join("/workspace", filePath)
 	}
