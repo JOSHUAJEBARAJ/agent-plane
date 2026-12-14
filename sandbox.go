@@ -323,8 +323,38 @@ func (s *SandboxManager) WriteFile(
 		}
 	}
 
+	// check whether the destination file is the symlink
+	destination := path.Join(dir, filename)
+
+	result, err := s.ExecuteCommand(
+		ctx,
+		id,
+		[]string{"test", "-L", destination},
+	)
+
+	if err != nil {
+		return err
+	}
+
+	if result.ExitCode == 0 {
+		return fmt.Errorf("writing to symbolic links is not allowed")
+	}
+
+	if result.ExitCode != 1 {
+		return fmt.Errorf("failed to validate destination")
+	}
+
 	// in memory tar file
 	var buf bytes.Buffer
+
+	const maxWriteSize = 1024 * 1024 // 1 MiB
+
+	if len(content) > maxWriteSize {
+		return fmt.Errorf(
+			"content exceeds maximum write size of %d bytes",
+			maxWriteSize,
+		)
+	}
 
 	tw := tar.NewWriter(&buf)
 	header := &tar.Header{
@@ -335,7 +365,7 @@ func (s *SandboxManager) WriteFile(
 
 	// write the header
 
-	err := tw.WriteHeader(header)
+	err = tw.WriteHeader(header)
 	if err != nil {
 		return fmt.Errorf("write tar header: %w", err)
 	}

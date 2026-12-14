@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"path"
 	"time"
 )
 
@@ -37,10 +38,32 @@ func NewListFilesHandler(
 			return "", err
 		}
 
+		// validate the path
+
+		requestedPath := args.Path
+
+		if requestedPath == "" || requestedPath == "." {
+			requestedPath = "/workspace"
+		}
+
+		safePath := "/workspace"
+
+		if path.Clean(requestedPath) != "/workspace" {
+			safePath, err = manager.ResolveWorkspacePath(
+				ctx,
+				sandboxID,
+				requestedPath,
+			)
+
+			if err != nil {
+				return "", err
+			}
+		}
+
 		result, err := manager.ExecuteCommand(
 			ctx,
 			sandboxID,
-			[]string{"ls", "-la", "--", args.Path},
+			[]string{"ls", "-la", "--", safePath},
 		)
 		if err != nil {
 			return "", err
