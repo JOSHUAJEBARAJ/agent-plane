@@ -83,6 +83,12 @@ func AuthMiddleware(
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 
+		// skip the heatlz and metrics endpoint
+		if r.URL.Path == "/healthz" || r.URL.Path == "/metrics" {
+			next.ServeHTTP(w, r)
+			return
+		}
+
 		header := r.Header.Get("Authorization")
 
 		scheme, apiKey, ok := strings.Cut(header, " ")

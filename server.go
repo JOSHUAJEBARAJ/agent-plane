@@ -642,6 +642,13 @@ func (api *APIServer) HandleStopPreview(
 
 func RunServer() error {
 
+	// loading the keys
+
+	keys, err := LoadAPIKeys()
+	if err != nil {
+		return err
+	}
+
 	provider, err := InitTracing(
 		context.Background(),
 		"agentplane-api",
@@ -733,7 +740,9 @@ func RunServer() error {
 	server := &http.Server{
 		Addr: "127.0.0.1:8080",
 		Handler: otelhttp.NewHandler(
-			LoggingMiddleware(mux),
+			LoggingMiddleware(
+				AuthMiddleware(keys, mux),
+			),
 			"agentplane-http",
 		),
 
