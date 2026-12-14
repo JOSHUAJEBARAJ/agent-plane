@@ -253,6 +253,15 @@ func (api *APIServer) HandleSubmitTask(
 		WriteAPIError(w, err)
 		return
 	}
+
+	// retrive the authenticated user
+
+	ownerID, ok := GetUserID(r.Context())
+
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
 	taskID, err = SubmitTask(
 		r.Context(),
 		api.temporalClient,
@@ -260,6 +269,7 @@ func (api *APIServer) HandleSubmitTask(
 		req.Prompt,
 		req.RequiresUpload,
 		fingerprint,
+		ownerID,
 	)
 
 	if err != nil {

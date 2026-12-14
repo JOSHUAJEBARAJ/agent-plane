@@ -18,6 +18,7 @@ func SubmitTask(
 	prompt string,
 	requiresUpload bool,
 	fingerprint string,
+	ownerID string,
 ) (string, error) {
 
 	// options
@@ -33,6 +34,7 @@ func SubmitTask(
 
 		Memo: map[string]interface{}{
 			"request_fingerprint": fingerprint,
+			"owner_id":            ownerID,
 		},
 	}
 	workflowRun, err := c.ExecuteWorkflow(
