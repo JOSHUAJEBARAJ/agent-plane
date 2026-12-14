@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/client"
 )
@@ -636,6 +637,30 @@ func RunServer() error {
 
 	InitMetrics()
 
+	// init tracing
+
+	provider, err := InitTracing(
+		context.Background(),
+		"agentplane-api",
+	)
+
+	// shutodwn
+	defer func() {
+		shutdownCtx, cancel := context.WithTimeout(
+			context.Background(),
+			5*time.Second,
+		)
+		defer cancel()
+
+		if err := provider.Shutdown(shutdownCtx); err != nil {
+			slog.Error("Failed to shut down tracing", "error", err)
+		}
+	}()
+
+	if err != nil {
+		return fmt.Errorf("failed to initialize tracing: %w", err)
+	}
+
 	api := &APIServer{
 		temporalClient: c,
 	}
@@ -674,8 +699,11 @@ func RunServer() error {
 	)
 
 	server := &http.Server{
-		Addr:              "127.0.0.1:8080",
-		Handler:           LoggingMiddleware(mux),
+		Addr: "127.0.0.1:8080",
+		Handler: otelhttp.NewHandler(
+			LoggingMiddleware(mux),
+			"agentplane-http",
+		),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      120 * time.Second,
