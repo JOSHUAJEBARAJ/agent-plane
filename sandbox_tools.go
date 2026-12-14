@@ -14,8 +14,8 @@ type ExecuteCommandArguments struct {
 }
 
 type WriteFileArguments struct {
-	Path    string `json:"path"`
-	Content string `json:"content"`
+	Path    string  `json:"path"`
+	Content *string `json:"content"`
 }
 type ReadFileArguments struct {
 	Path string `json:"path"`
@@ -194,14 +194,21 @@ func NewWriteFileHandler(
 
 		var args WriteFileArguments
 
-		err := json.Unmarshal([]byte(arguments), &args)
-		if err != nil {
+		if err := DecodeToolArguments(arguments, &args); err != nil {
 			return "", err
+		}
+
+		if strings.TrimSpace(args.Path) == "" {
+			return "", fmt.Errorf("path is required")
+		}
+
+		if args.Content == nil {
+			return "", fmt.Errorf("content is required")
 		}
 
 		// 2. Call manager.WriteFile()
 
-		err = manager.WriteFile(ctx, sandboxID, args.Path, args.Content)
+		err := manager.WriteFile(ctx, sandboxID, args.Path, *args.Content)
 		if err != nil {
 			return "", err
 		}
