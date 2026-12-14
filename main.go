@@ -258,6 +258,7 @@ func main() {
 			requiresUpload,
 			"",
 			"",
+			ExecutionMode(""),
 		)
 
 		if err != nil {

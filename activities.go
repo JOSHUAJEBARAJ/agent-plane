@@ -94,6 +94,7 @@ func ExecuteToolActivity(
 	ctx context.Context,
 	sandboxID string,
 	toolCall ToolCall,
+	mode ExecutionMode,
 ) (string, error) {
 
 	ctx, span := otel.Tracer("agentplane").Start(ctx, "tool.execute")
@@ -130,6 +131,18 @@ func ExecuteToolActivity(
 			"duration_ms", time.Since(start).Milliseconds(),
 		)
 	}()
+
+	// check whether the tool is allowed or not
+	if !IsToolAllowed(mode, toolCall.Function.Name) {
+		span.SetStatus(codes.Error, "Tool permission denied")
+
+		logger.Warn("Tool permission denied",
+			"tool_name", toolCall.Function.Name,
+			"execution_mode", string(mode),
+		)
+
+		return "Error: tool is not permitted in this execution mode", nil
+	}
 
 	cli, err := NewClient()
 	if err != nil {
@@ -194,13 +207,21 @@ func ExecuteToolActivity(
 	return result, nil
 }
 
-func GetToolsActivity(ctx context.Context) ([]Tool, error) {
+func GetToolsActivity(
+	ctx context.Context,
+	mode ExecutionMode,
+) ([]Tool, error) {
 
 	registry := BuildToolRegistry(nil, "")
 
 	tools := []Tool{}
 
-	for _, registeredTool := range registry {
+	for toolName, registeredTool := range registry {
+
+		if !IsToolAllowed(mode, toolName) {
+			continue
+		}
+
 		tools = append(tools, registeredTool.Definition)
 	}
 

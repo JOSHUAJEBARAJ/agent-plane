@@ -20,6 +20,7 @@ func SubmitTask(
 	requiresUpload bool,
 	fingerprint string,
 	ownerID string,
+	mode ExecutionMode,
 ) (string, error) {
 
 	// options
@@ -44,6 +45,7 @@ func SubmitTask(
 		AgentWorkflow,
 		prompt,
 		requiresUpload,
+		mode,
 	)
 
 	if err != nil {

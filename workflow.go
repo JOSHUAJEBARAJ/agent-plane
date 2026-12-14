@@ -22,6 +22,7 @@ func AgentWorkflow(
 	ctx workflow.Context,
 	prompt string,
 	requiresUpload bool,
+	mode ExecutionMode,
 ) (result string, workflowErr error) {
 	// createing the Agent State
 
@@ -233,6 +234,7 @@ func AgentWorkflow(
 	err = workflow.ExecuteActivity(
 		ctx,
 		GetToolsActivity,
+		mode,
 	).Get(ctx, &tools)
 
 	if err != nil {
@@ -330,6 +332,7 @@ func AgentWorkflow(
 				ExecuteToolActivity,
 				sandboxID,
 				toolCall,
+				mode,
 			).Get(toolCtx, &result)
 
 			if err != nil {

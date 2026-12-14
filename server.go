@@ -30,8 +30,9 @@ type APIServer struct {
 // definve the request and response
 
 type SubmitTaskRequest struct {
-	Prompt         string `json:"prompt"`
-	RequiresUpload bool   `json:"requires_upload"`
+	Prompt         string        `json:"prompt"`
+	RequiresUpload bool          `json:"requires_upload"`
+	Mode           ExecutionMode `json:"mode"`
 }
 
 type SubmitTaskResponse struct {
@@ -233,6 +234,16 @@ func (api *APIServer) HandleSubmitTask(
 		WriteAPIError(w, err)
 		return
 	}
+
+	// check wehether the mode is valid
+	if req.Mode == "" {
+		req.Mode = ModeBuilder
+	}
+
+	if req.Mode != ModeReadOnly && req.Mode != ModeBuilder {
+		http.Error(w, "Invalid execution mode", http.StatusBadRequest)
+		return
+	}
 	// check the lenght
 	const maxPromptLength = 16000
 
@@ -272,6 +283,7 @@ func (api *APIServer) HandleSubmitTask(
 		req.RequiresUpload,
 		fingerprint,
 		ownerID,
+		req.Mode,
 	)
 
 	if err != nil {
