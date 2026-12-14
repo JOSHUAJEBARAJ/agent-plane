@@ -71,7 +71,10 @@ func SemaphoreWorkflow(ctx workflow.Context, capacity int) error {
 			if _, exists := state.Holders[key]; exists {
 				return
 			}
-
+			// Already waiting for a permit
+			if IsQueued(state, key) {
+				return
+			}
 			// Check available capacity
 			if len(state.Holders) < state.Capacity {
 
@@ -183,4 +186,16 @@ func NotifyPermitGranted(
 	)
 
 	return future.Get(ctx, nil)
+}
+
+func IsQueued(state SemaphoreState, key string) bool {
+
+	for _, request := range state.Queue {
+
+		if request.Key() == key {
+			return true
+		}
+	}
+
+	return false
 }
