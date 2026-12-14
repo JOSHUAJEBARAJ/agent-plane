@@ -120,6 +120,9 @@ func SemaphoreWorkflow(ctx workflow.Context, capacity int) error {
 
 			// Check whether the agent holds a permit
 			if _, exists := state.Holders[key]; !exists {
+
+				// check for the queued permit
+				RemoveQueuedRequest(&state, key)
 				return
 			}
 
@@ -198,4 +201,20 @@ func IsQueued(state SemaphoreState, key string) bool {
 	}
 
 	return false
+}
+
+func RemoveQueuedRequest(state *SemaphoreState, key string) {
+
+	for i, request := range state.Queue {
+
+		if request.Key() == key {
+
+			state.Queue = append(
+				state.Queue[:i],
+				state.Queue[i+1:]...,
+			)
+
+			return
+		}
+	}
 }
