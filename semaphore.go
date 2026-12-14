@@ -227,3 +227,47 @@ func RemoveQueuedRequest(state *SemaphoreState, key string) {
 		}
 	}
 }
+
+func AcquirePermit(
+	ctx workflow.Context,
+	request PermitRequest,
+) error {
+
+	future := workflow.SignalExternalWorkflow(
+		ctx,
+		SemaphoreWorkflowID,
+		"",
+		"acquire_permit",
+		request,
+	)
+
+	return future.Get(ctx, nil)
+}
+
+func WaitForPermit(ctx workflow.Context) error {
+
+	grantChannel := workflow.GetSignalChannel(
+		ctx,
+		"permit_granted",
+	)
+
+	selector := workflow.NewSelector(ctx)
+
+	var request PermitRequest
+
+	selector.AddReceive(
+		grantChannel,
+		func(c workflow.ReceiveChannel, more bool) {
+			c.Receive(ctx, &request)
+		},
+	)
+
+	selector.AddReceive(
+		ctx.Done(),
+		func(c workflow.ReceiveChannel, more bool) {},
+	)
+
+	selector.Select(ctx)
+
+	return ctx.Err()
+}
