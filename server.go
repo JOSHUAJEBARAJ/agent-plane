@@ -243,7 +243,9 @@ func (api *APIServer) HandleSubmitTask(
 	}
 
 	// send the request to the pass
-	taskID := fmt.Sprintf("agent-%d", time.Now().UnixNano())
+	// taskID := fmt.Sprintf("agent-%d", time.Now().UnixNano())
+	idempotencyKey := r.Header.Get("Idempotency-Key")
+	taskID := GenerateTaskID(idempotencyKey)
 	taskID, err := SubmitTask(
 		r.Context(),
 		api.temporalClient,
