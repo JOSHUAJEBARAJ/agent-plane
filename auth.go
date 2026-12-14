@@ -1,6 +1,12 @@
 package main
 
-import "context"
+import (
+	"context"
+	"crypto/sha256"
+	"fmt"
+	"os"
+	"strings"
+)
 
 type authContextKey string
 
@@ -9,4 +15,31 @@ const userIDKey authContextKey = "user_id"
 func GetUserID(ctx context.Context) (string, bool) {
 	userID, ok := ctx.Value(userIDKey).(string)
 	return userID, ok
+}
+
+func LoadAPIKeys() (map[string][32]byte, error) {
+	// user name and api key sha
+	keys := make(map[string][32]byte)
+
+	raw := os.Getenv("AGENTPLANE_API_KEYS")
+
+	if raw == "" {
+		return nil, fmt.Errorf("API keys not configured")
+	}
+
+	for _, entry := range strings.Split(raw, ",") {
+		userID, apiKey, ok := strings.Cut(entry, ":")
+
+		if !ok || userID == "" || apiKey == "" {
+			return nil, fmt.Errorf("invalid API key configuration")
+		}
+
+		if _, exists := keys[userID]; exists {
+			return nil, fmt.Errorf("duplicate user ID")
+		}
+
+		keys[userID] = sha256.Sum256([]byte(apiKey))
+	}
+
+	return keys, nil
 }
