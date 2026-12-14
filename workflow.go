@@ -103,6 +103,14 @@ func AgentWorkflow(
 
 	workflowID := info.WorkflowExecution.ID
 	runID := info.WorkflowExecution.RunID
+
+	permitRequest := PermitRequest{
+		WorkflowID: info.WorkflowExecution.ID,
+		RunID:      info.WorkflowExecution.RunID,
+	}
+
+	permitRequested := false
+	provisionAttempted := false
 	logger := workflow.GetLogger(ctx)
 
 	metrics := workflow.GetMetricsHandler(ctx)
@@ -130,15 +138,14 @@ func AgentWorkflow(
 				"AgentTimeout",
 				nil,
 			)
-
 		}
+
 		state.Status = StatusCleaningUp
 		state.CurrentTool = ""
 
-		// to prevent cancellation from propagating from the original workflow context.
 		disconnectedCtx, cancel := workflow.NewDisconnectedContext(ctx)
 		defer cancel()
-		// to attach Activity configuration, such as timeout and retry policy.
+
 		cleanupCtx := workflow.WithActivityOptions(
 			disconnectedCtx,
 			workflow.ActivityOptions{
@@ -152,17 +159,42 @@ func AgentWorkflow(
 			},
 		)
 
-		err := workflow.ExecuteActivity(
-			cleanupCtx,
-			CleanupSandboxActivity,
-			sandboxName,
-		).Get(cleanupCtx, nil)
-		// here the above nil means I don't need to store any output
-		if err != nil {
-			workflow.GetLogger(ctx).Error(
-				"Sandbox cleanup failed",
-				"error", err,
+		// NEW: Track cleanup success
+		cleanupSuccessful := true
+
+		// NEW: Clean up only if provisioning was attempted
+		if provisionAttempted {
+
+			err := workflow.ExecuteActivity(
+				cleanupCtx,
+				CleanupSandboxActivity,
+				sandboxName,
+			).Get(cleanupCtx, nil)
+
+			if err != nil {
+				cleanupSuccessful = false
+
+				workflow.GetLogger(ctx).Error(
+					"Sandbox cleanup failed",
+					"error", err,
+				)
+			}
+		}
+
+		// NEW: Release the semaphore permit
+		if permitRequested && cleanupSuccessful {
+
+			err := ReleasePermit(
+				disconnectedCtx,
+				permitRequest,
 			)
+
+			if err != nil {
+				workflow.GetLogger(ctx).Error(
+					"Failed to release permit",
+					"error", err,
+				)
+			}
 		}
 
 		// Determine the final agent status
@@ -178,7 +210,7 @@ func AgentWorkflow(
 			state.Status = StatusCompleted
 		}
 
-		// add the metrics
+		// Add the metrics
 		metrics.WithTags(map[string]string{
 			"status": string(state.Status),
 		}).Counter("agentplane_agents_finished").Inc(1)
@@ -190,6 +222,18 @@ func AgentWorkflow(
 		)
 
 	}()
+
+	permitRequested = true
+
+	if err := AcquirePermit(ctx, permitRequest); err != nil {
+		return "", err
+	}
+
+	if err := WaitForPermit(ctx); err != nil {
+		return "", err
+	}
+
+	provisionAttempted = true
 	// update the agent state
 	state.Status = StatusProvisioning
 	err = workflow.ExecuteActivity(
