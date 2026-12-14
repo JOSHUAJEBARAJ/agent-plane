@@ -243,6 +243,10 @@ func AgentWorkflow(
 
 	messages := []Message{
 		{
+			Role:    "system",
+			Content: AgentSystemPrompt,
+		},
+		{
 			Role:    "user",
 			Content: prompt,
 		},
