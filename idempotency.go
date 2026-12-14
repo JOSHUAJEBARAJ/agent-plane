@@ -1,11 +1,15 @@
 package main
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 
 	"github.com/google/uuid"
+	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/converter"
 )
 
 func GenerateTaskID(idempotencyKey string) string {
@@ -29,4 +33,47 @@ func GenerateRequestFingerprint(req SubmitTaskRequest) (string, error) {
 	hash := sha256.Sum256(payload)
 
 	return hex.EncodeToString(hash[:]), nil
+}
+
+// server
+func GetExistingFingerprint(
+	ctx context.Context,
+	c client.Client,
+	taskID string,
+) (string, error) {
+
+	response, err := c.DescribeWorkflowExecution(
+		ctx,
+		taskID,
+		"",
+	)
+
+	if err != nil {
+		return "", err
+	}
+
+	memo := response.WorkflowExecutionInfo.GetMemo()
+
+	if memo == nil {
+		return "", fmt.Errorf("workflow memo not found")
+	}
+
+	payload, exists := memo.Fields["request_fingerprint"]
+
+	if !exists {
+		return "", fmt.Errorf("request fingerprint not found")
+	}
+
+	var fingerprint string
+
+	err = converter.GetDefaultDataConverter().FromPayload(
+		payload,
+		&fingerprint,
+	)
+
+	if err != nil {
+		return "", err
+	}
+
+	return fingerprint, nil
 }

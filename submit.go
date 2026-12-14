@@ -2,9 +2,14 @@ package main
 
 import (
 	"context"
+	"errors"
 
+	enumspb "go.temporal.io/api/enums/v1"
+	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/client"
 )
+
+var ErrIdempotencyConflict = errors.New("idempotency key conflict")
 
 func SubmitTask(
 	ctx context.Context,
@@ -12,12 +17,23 @@ func SubmitTask(
 	taskID string,
 	prompt string,
 	requiresUpload bool,
+	fingerprint string,
 ) (string, error) {
 
 	// options
 	options := client.StartWorkflowOptions{
 		ID:        taskID,
 		TaskQueue: "agent-queue",
+
+		WorkflowIDReusePolicy: enumspb.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE,
+
+		WorkflowIDConflictPolicy: enumspb.WORKFLOW_ID_CONFLICT_POLICY_FAIL,
+
+		WorkflowExecutionErrorWhenAlreadyStarted: true,
+
+		Memo: map[string]interface{}{
+			"request_fingerprint": fingerprint,
+		},
 	}
 	workflowRun, err := c.ExecuteWorkflow(
 		ctx,
@@ -28,7 +44,27 @@ func SubmitTask(
 	)
 
 	if err != nil {
-		return "", err
+		var alreadyStarted *serviceerror.WorkflowExecutionAlreadyStarted
+		// check the error is service Workflow already started error or not
+		if !errors.As(err, &alreadyStarted) {
+			return "", err
+		}
+
+		existingFingerprint, err := GetExistingFingerprint(
+			ctx,
+			c,
+			taskID,
+		)
+
+		if err != nil {
+			return "", err
+		}
+
+		if existingFingerprint != fingerprint {
+			return "", ErrIdempotencyConflict
+
+		}
+		return taskID, nil
 	}
 
 	return workflowRun.GetID(), nil

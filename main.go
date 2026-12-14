@@ -256,6 +256,7 @@ func main() {
 			taskID,
 			prompt,
 			requiresUpload,
+			"",
 		)
 
 		if err != nil {

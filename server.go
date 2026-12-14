@@ -246,15 +246,32 @@ func (api *APIServer) HandleSubmitTask(
 	// taskID := fmt.Sprintf("agent-%d", time.Now().UnixNano())
 	idempotencyKey := r.Header.Get("Idempotency-Key")
 	taskID := GenerateTaskID(idempotencyKey)
-	taskID, err := SubmitTask(
+
+	// generate the request fingerprint
+	fingerprint, err := GenerateRequestFingerprint(req)
+	if err != nil {
+		WriteAPIError(w, err)
+		return
+	}
+	taskID, err = SubmitTask(
 		r.Context(),
 		api.temporalClient,
 		taskID,
 		req.Prompt,
 		req.RequiresUpload,
+		fingerprint,
 	)
 
 	if err != nil {
+		// check the idempotent error
+		if errors.Is(err, ErrIdempotencyConflict) {
+			http.Error(
+				w,
+				"Idempotency key already used with a different request",
+				http.StatusConflict,
+			)
+			return
+		}
 		WriteAPIError(w, MapTemporalError(err))
 		return
 	}
