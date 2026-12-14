@@ -64,12 +64,17 @@ func RunWorker() error {
 		return fmt.Errorf("failed to connect to Temporal: %w", err)
 	}
 	defer c.Close()
-	defer c.Close()
+	err = StartSemaphore(context.Background(), c, 2)
+
+	if err != nil {
+		return err
+	}
 
 	w := worker.New(c, "agent-queue", worker.Options{MaxConcurrentActivityExecutionSize: 5,
 		MaxConcurrentWorkflowTaskExecutionSize: 5})
 
 	w.RegisterWorkflow(AgentWorkflow)
+	w.RegisterWorkflow(SemaphoreWorkflow)
 	w.RegisterActivity(ProvisionSandboxActivity)
 	// w.RegisterActivity(ExecuteCommandActivity)
 	w.RegisterActivity(ExecuteToolActivity)

@@ -1,6 +1,14 @@
 package main
 
-import "go.temporal.io/sdk/workflow"
+import (
+	"context"
+	"errors"
+
+	enumspb "go.temporal.io/api/enums/v1"
+	"go.temporal.io/api/serviceerror"
+	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/workflow"
+)
 
 // we want to always talk to the same workflow id
 const SemaphoreWorkflowID = "agentplane-semaphore"
@@ -152,7 +160,7 @@ func SemaphoreWorkflow(ctx workflow.Context, capacity int) error {
 
 				state.Holders[next.Key()] = next
 
-				err := NotifyPermitGranted(ctx, request)
+				err := NotifyPermitGranted(ctx, next)
 
 				if err != nil {
 					workflow.GetLogger(ctx).Error(
@@ -286,4 +294,35 @@ func ReleasePermit(
 	)
 
 	return future.Get(ctx, nil)
+}
+
+func StartSemaphore(
+	ctx context.Context,
+	c client.Client,
+	capacity int,
+) error {
+
+	options := client.StartWorkflowOptions{
+		ID:        SemaphoreWorkflowID,
+		TaskQueue: "agent-queue",
+
+		WorkflowIDReusePolicy: enumspb.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE,
+
+		WorkflowExecutionErrorWhenAlreadyStarted: true,
+	}
+
+	_, err := c.ExecuteWorkflow(
+		ctx,
+		options,
+		SemaphoreWorkflow,
+		capacity,
+	)
+
+	var alreadyStarted *serviceerror.WorkflowExecutionAlreadyStarted
+
+	if errors.As(err, &alreadyStarted) {
+		return nil
+	}
+
+	return err
 }
