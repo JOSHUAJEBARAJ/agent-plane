@@ -32,6 +32,14 @@ func GetAgentState(
 		return AgentState{}, err
 	}
 
+	// The final assistant answer is persisted as the workflow return value.
+	// Read it from Temporal so existing completed workflows work as well.
+	if state.Status == StatusCompleted {
+		if err := c.GetWorkflow(ctx, taskID, "").Get(ctx, &state.Result); err != nil {
+			return AgentState{}, fmt.Errorf("get completed workflow result: %w", err)
+		}
+	}
+
 	return state, nil
 }
 

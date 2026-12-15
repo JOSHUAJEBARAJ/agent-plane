@@ -18,6 +18,7 @@ type AgentState struct {
 	Iteration     int         `json:"iteration"`
 	CurrentTool   string      `json:"current_tool"`
 	Error         string      `json:"error,omitempty"`
+	Result        string      `json:"result,omitempty"`
 	TotalTokens   int         `json:"total_tokens"`
 	Artifacts     []Artifact  `json:"artifacts"`
 	WorkspaceName string      `json:"workspace_name"`
