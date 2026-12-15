@@ -37,7 +37,7 @@ func (s *SandboxManager) InspectSandboxNetwork(
 	name string,
 ) (bool, error) {
 
-	resp, err := s.cli.NetworkInspect(
+	resp, err := s.docker.NetworkInspect(
 		ctx,
 		name,
 		client.NetworkInspectOptions{},
@@ -66,4 +66,22 @@ func (s *SandboxManager) InspectSandboxNetwork(
 	}
 
 	return true, nil
+}
+
+func (s *SandboxManager) EnsureSandboxNetwork(
+	ctx context.Context,
+	name string,
+) error {
+
+	exists, err := s.InspectSandboxNetwork(ctx, name)
+
+	if err != nil {
+		return err
+	}
+
+	if exists {
+		return nil
+	}
+
+	return s.CreateSandboxNetwork(ctx, name)
 }
