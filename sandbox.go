@@ -72,6 +72,9 @@ func (s *SandboxManager) CreateSandbox(
 			// Image: "ubuntu:24.04",
 			Image: "python:3.12-slim",
 			HostConfig: &container.HostConfig{
+				NetworkMode: container.NetworkMode(
+					GetSandboxNetworkName(name),
+				),
 				Mounts: []mount.Mount{
 					{
 						Type:   mount.TypeVolume,
@@ -167,6 +170,17 @@ func (s *SandboxManager) ProvisionSandbox(
 	workflowID string,
 	runID string,
 ) (string, error) {
+	// create hte network
+
+	networkName := GetSandboxNetworkName(name)
+
+	if err := s.EnsureSandboxNetwork(ctx, networkName); err != nil {
+		return "", fmt.Errorf("ensure sandbox network: %w", err)
+	}
+
+	if err := s.ConnectProxyToNetwork(ctx, networkName); err != nil {
+		return "", fmt.Errorf("connect proxy: %w", err)
+	}
 
 	// Check whether the container already exists
 	workspaceName := GetWorkspaceName(name)
