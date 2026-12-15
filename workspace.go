@@ -759,3 +759,33 @@ func (s *SandboxManager) CreateWorkspaceInitContainer(
 
 	return resp.ID, nil
 }
+
+func (s *SandboxManager) WaitForContainer(
+	ctx context.Context,
+	containerID string,
+) error {
+
+	result := s.docker.ContainerWait(
+		ctx,
+		containerID,
+		client.ContainerWaitOptions{},
+	)
+
+	select {
+	case err := <-result.Error:
+		return err
+
+	case status := <-result.Result:
+		if status.StatusCode != 0 {
+			return fmt.Errorf(
+				"container exited with code %d",
+				status.StatusCode,
+			)
+		}
+
+		return nil
+
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
