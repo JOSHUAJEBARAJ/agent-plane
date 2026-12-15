@@ -189,6 +189,17 @@ func (s *SandboxManager) ProvisionSandbox(
 	if err != nil {
 		return "", err
 	}
+
+	// add the init container
+	if err := s.InitializeWorkspaceOwnership(
+		ctx,
+		workspaceName,
+	); err != nil {
+		return "", fmt.Errorf(
+			"initialize workspace ownership: %w", err,
+		)
+	}
+
 	id, running, err := s.InspectSandbox(ctx, name)
 	if err != nil {
 		return "", err
