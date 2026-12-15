@@ -99,6 +99,12 @@ func (s *SandboxManager) CreateSandbox(
 				ExposedPorts: network.PortSet{
 					network.MustParsePort("8080/tcp"): {},
 				},
+				Env: []string{
+					"HTTP_PROXY=http://agentplane-proxy:3128",
+					"HTTPS_PROXY=http://agentplane-proxy:3128",
+					"http_proxy=http://agentplane-proxy:3128",
+					"https_proxy=http://agentplane-proxy:3128",
+				},
 				Cmd: []string{"sleep", "infinity"},
 				Labels: map[string]string{
 					"agentplane.managed": "true",
