@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log/slog"
+	"time"
 
 	enumspb "go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/client"
@@ -277,4 +278,35 @@ func HasNoUnresolvedProvisioning(
 	}
 
 	return completed && attempt == 1, nil
+}
+
+func RunReconciler(ctx context.Context, c client.Client) {
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+
+	slog.Info("Reconciler started")
+
+	for {
+		reconcileCtx, cancel := context.WithTimeout(
+			ctx,
+			25*time.Second,
+		)
+
+		err := ReconcilePermits(reconcileCtx, c)
+		cancel()
+
+		if err != nil {
+			slog.Error("Reconciliation failed",
+				"error", err,
+			)
+		}
+
+		select {
+		case <-ctx.Done():
+			slog.Info("Reconciler stopped")
+			return
+
+		case <-ticker.C:
+		}
+	}
 }

@@ -86,5 +86,21 @@ func RunWorker() error {
 		"task_queue", "agent-queue",
 	)
 
+	reconcileCtx, cancel := context.WithCancel(
+		context.Background(),
+	)
+
+	reconcilerDone := make(chan struct{})
+
+	go func() {
+		defer close(reconcilerDone)
+		RunReconciler(reconcileCtx, c)
+	}()
+
+	defer func() {
+		cancel()
+		<-reconcilerDone
+	}()
+
 	return w.Run(worker.InterruptCh())
 }
