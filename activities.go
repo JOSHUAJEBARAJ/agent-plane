@@ -220,6 +220,32 @@ func ExecuteToolActivity(
 		ctx,
 		toolCall.Function.Arguments,
 	)
+	// checking whether the error is due to not present of the container
+
+	id, running, inspectErr := manager.InspectSandbox(
+		ctx,
+		sandboxID,
+	)
+
+	if inspectErr != nil {
+		span.RecordError(inspectErr)
+		span.SetStatus(codes.Error, "Sandbox inspection failed")
+		return "", inspectErr
+	}
+
+	if id == "" || !running {
+		sandboxErr := temporal.NewNonRetryableApplicationError(
+			"Sandbox lost during tool execution",
+			"SandboxUnavailable",
+			err,
+		)
+
+		span.RecordError(sandboxErr)
+		span.SetStatus(codes.Error, "Sandbox unavailable")
+
+		return "", sandboxErr
+	}
+
 	// We're deliberately converting handler errors into tool results so the LLM can inspect them and decide what to do next.
 	if err != nil {
 		// we are sending the error to the tracer to track
