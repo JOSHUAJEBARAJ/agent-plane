@@ -10,6 +10,7 @@ Instead of building a separate agent for every use case, AgentPlane provides a c
 
 ## Features
 
+- **Agent workspace:** Dark React UI for task submission, uploads, concurrent task monitoring, cancellation, instructions, artifacts, previews and infrastructure links, with a server-side authenticated proxy.
 - **Agent runtime:** OpenAI-compatible LLM integration, structured tool calling, iterative execution, token and iteration budgets.
 - **Durable execution:** Temporal workflow history, activity retries, timeouts, heartbeats, cancellation and user instructions via signals.
 - **Sandbox lifecycle:** Docker provisioning, command execution, bounded output, resource limits and cleanup.
@@ -24,6 +25,8 @@ Instead of building a separate agent for every use case, AgentPlane provides a c
 ```mermaid
 flowchart TD
     U[User / CLI] --> API[Go REST API]
+    UI[React frontend] --> PX[Server-side API proxy]
+    PX --> API
     API --> T[Temporal Server]
     T --> W[Temporal Worker]
     W --> A[Agent Workflow]
@@ -61,6 +64,8 @@ Temporal records workflow progress so a worker restart does not necessarily requ
 
 | Component | Technology |
 | --- | --- |
+| Frontend | React, TypeScript, Vite, Tailwind CSS, shadcn/ui and Lucide |
+| Frontend serving and API proxy | Node.js |
 | API and runtime | Go, net/http |
 | Workflow orchestration | Temporal, Go SDK |
 | Sandboxes | Docker Engine, Moby Go SDK |
@@ -92,7 +97,9 @@ cp .env.example .env
 docker compose up -d --build --wait
 ```
 
-Compose runs the API, Temporal worker, persistent Temporal development server (including its UI), Squid proxy, Jaeger, Prometheus and Grafana. A one-shot `sandbox-image` service downloads the Python image required by dynamically created sandboxes, workspace helpers and previews; it exits successfully after preparation. Go and the Temporal CLI are not required on the host.
+Compose runs the React frontend and its server-side API proxy, API, Temporal worker, persistent Temporal development server (including its UI), Squid proxy, Jaeger, Prometheus and Grafana. A one-shot `sandbox-image` service downloads the Python image required by dynamically created sandboxes, workspace helpers and previews; it exits successfully after preparation. Go and the Temporal CLI are not required on the host.
+
+Open **[AgentPlane UI](http://localhost:4173)** after startup. For frontend development at **[http://localhost:5173](http://localhost:5173)**, installation instructions and configuration, see [frontend/README.md](frontend/README.md). The UI stores task references locally and keeps backend credentials in its server-side proxy.
 
 All published ports bind to host loopback. The API and worker use the host Docker socket to manage sibling containers and volumes. They run as root to access the standard socket; this grants host-level Docker privileges and is intended for trusted local development. Set `DOCKER_SOCKET` in `.env` for a nonstandard socket path.
 
@@ -100,7 +107,7 @@ Temporal history, Prometheus data and Grafana data use named volumes. A one-shot
 
 ```bash
 docker compose ps
-docker compose logs -f api worker
+docker compose logs -f frontend api worker
 docker compose down
 ```
 
@@ -124,6 +131,9 @@ deploy/
   proxy/squid.conf             Sandbox egress policy
   prometheus/prometheus.yml    Container service scrape targets
   grafana/                     Dashboards and provisioning
+frontend/                      React UI, typed client and server-side API proxy
+  src/                         Task workspace, local history and observability links
+  server/                      Development/production proxy (credentials stay here)
 examples/inputs/               Sample upload files
 tests/load/                    k6 load tests
 docker-compose.yaml            Complete local stack
@@ -145,6 +155,8 @@ The runtime remains one internal Go package because the API, workflow activities
 | `AGENTPLANE_WORKER_METRICS_ADDR` | Worker metrics listen address | `127.0.0.1:9091` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | OTLP trace endpoint | `http://localhost:4317` |
 | `DOCKER_SOCKET` | Host socket mounted by Compose | `/var/run/docker.sock` |
+| `FRONTEND_API_KEY` | Select the frontend account when multiple API users exist | Single configured user |
+| `GRAFANA_URL`, `TEMPORAL_UI_URL`, `JAEGER_URL`, `PROMETHEUS_URL` | Browser-facing links on the Infrastructure page | Local service endpoints below |
 
 Compose sets the internal service addresses and listen interfaces automatically. `.env` configures Compose; host Go processes require exported environment variables. API and worker can start without LLM settings, but task execution requires all three LLM variables.
 
@@ -164,6 +176,8 @@ To run host processes instead of the API and worker containers, stop those two s
 
 | Service | Address |
 | --- | --- |
+| AgentPlane UI (Compose / production) | http://localhost:4173 |
+| AgentPlane UI (local development) | http://localhost:5173 |
 | AgentPlane API | http://localhost:8080 |
 | Temporal gRPC | localhost:7233 |
 | Temporal UI | http://localhost:8233 |
@@ -207,7 +221,7 @@ Submit a task with `requires_upload: true`, then upload a file while the task is
 ```bash
 curl -X POST "http://localhost:8080/tasks/$TASK_ID/upload" \
   -H 'Authorization: Bearer alice-secret' \
-  -F 'file=@sample.csv'
+  -F 'file=@examples/inputs/sales.csv'
 ```
 
 ### Retrieve artifacts
@@ -260,7 +274,7 @@ curl -X POST "http://localhost:8080/tasks/$TASK_ID/cancel" \
 | `get_current_time` | Retrieve the current time |
 | `add` | Basic arithmetic tool |
 
-The `builder` mode allows execution and file-writing tools. The `read-only` policy restricts available tools; verify the exact accepted mode string in the API implementation. Tool policies are not a substitute for filesystem or process isolation.
+The `builder` mode allows execution and file-writing tools. The `read_only` mode restricts tools to reading, listing, time and arithmetic. Tool policies are not a substitute for filesystem or process isolation.
 
 ## Observability
 
