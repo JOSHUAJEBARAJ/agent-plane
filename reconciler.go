@@ -97,6 +97,39 @@ func ReconcilePermits(
 			"workflow_id", request.WorkflowID,
 			"run_id", request.RunID,
 		)
+
+		// Check whether its safer to delete and delete it
+		safe, err := HasNoUnresolvedProvisioning(ctx, c, request)
+
+		if err != nil {
+			slog.Warn("Failed to verify provisioning history",
+				"run_id", request.RunID,
+				"error", err,
+			)
+			continue
+		}
+
+		if !safe {
+			slog.Warn("Unresolved provisioning detected",
+				"run_id", request.RunID,
+			)
+			continue
+		}
+
+		err = CleanupOrphanedSandbox(ctx, request)
+
+		if err != nil {
+			slog.Error("Orphaned sandbox cleanup failed",
+				"run_id", request.RunID,
+				"error", err,
+			)
+			continue
+		}
+
+		slog.Info("Orphaned sandbox cleanup successful",
+			"run_id", request.RunID,
+		)
+
 	}
 
 	return nil
