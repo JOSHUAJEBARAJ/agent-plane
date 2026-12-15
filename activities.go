@@ -291,14 +291,38 @@ func CleanupSandboxActivity(
 	defer cli.Close()
 
 	manager := NewSandboxManager(cli)
+
 	id, _, err := manager.InspectSandbox(ctx, sandboxName)
 	if err != nil {
 		return err
 	}
 
-	if id == "" {
+	// Step 1: Remove sandbox if it exists
+	if id != "" {
+		if err := manager.RemoveSandbox(ctx, id); err != nil {
+			return err
+		}
+	}
+
+	// Step 2: Check whether the network exists
+	networkName := GetSandboxNetworkName(sandboxName)
+
+	exists, err := manager.InspectSandboxNetwork(ctx, networkName)
+	if err != nil {
+		return err
+	}
+
+	if !exists {
 		return nil
 	}
 
-	return manager.RemoveSandbox(ctx, id)
+	// Step 3: Disconnect Squid
+	if err := manager.DisconnectProxyFromNetwork(
+		ctx, networkName,
+	); err != nil {
+		return err
+	}
+
+	// Step 4: Remove network
+	return manager.RemoveSandboxNetwork(ctx, networkName)
 }
