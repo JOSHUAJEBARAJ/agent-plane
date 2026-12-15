@@ -397,6 +397,8 @@ func (s *SandboxManager) WriteFile(
 		Name: filename,
 		Mode: 0644,
 		Size: int64(len(content)),
+		Uid:  1000,
+		Gid:  1000,
 	}
 
 	// write the header
@@ -419,6 +421,7 @@ func (s *SandboxManager) WriteFile(
 		ctx,
 		id,
 		client.CopyToContainerOptions{
+			CopyUIDGID:      true,
 			DestinationPath: dir,
 			Content:         &buf,
 		},
