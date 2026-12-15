@@ -108,6 +108,8 @@ func (s *SandboxManager) CreateSandbox(
 					network.MustParsePort("8080/tcp"): {},
 				},
 				Env: []string{
+					"HOME=/workspace",
+					"PATH=/workspace/.local/bin:/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin",
 					"HTTP_PROXY=http://agentplane-proxy:3128",
 					"HTTPS_PROXY=http://agentplane-proxy:3128",
 					"http_proxy=http://agentplane-proxy:3128",
