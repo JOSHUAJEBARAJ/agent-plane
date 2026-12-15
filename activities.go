@@ -10,6 +10,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.temporal.io/sdk/activity"
+	"go.temporal.io/sdk/temporal"
 )
 
 func ProvisionSandboxActivity(
@@ -154,6 +155,29 @@ func ExecuteToolActivity(
 	defer cli.Close()
 
 	manager := NewSandboxManager(cli)
+
+	// check whehter the container is runnign or not
+
+	id, running, err := manager.InspectSandbox(ctx, sandboxID)
+
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "Sandbox inspection failed")
+		return "", err
+	}
+
+	if id == "" || !running {
+		err := temporal.NewNonRetryableApplicationError(
+			"Sandbox is missing or not running",
+			"SandboxUnavailable",
+			nil,
+		)
+
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "Sandbox unavailable")
+
+		return "", err
+	}
 
 	registry := BuildToolRegistry(manager, sandboxID)
 
