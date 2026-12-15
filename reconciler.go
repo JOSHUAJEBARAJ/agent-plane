@@ -130,6 +130,27 @@ func ReconcilePermits(
 			"run_id", request.RunID,
 		)
 
+		// release the permit
+		err = c.SignalWorkflow(
+			ctx,
+			SemaphoreWorkflowID,
+			"",
+			"release_permit",
+			request,
+		)
+
+		if err != nil {
+			slog.Error("Failed to release orphaned permit",
+				"run_id", request.RunID,
+				"error", err,
+			)
+			continue
+		}
+
+		slog.Info("Orphaned permit release signal sent",
+			"run_id", request.RunID,
+		)
+
 	}
 
 	return nil
