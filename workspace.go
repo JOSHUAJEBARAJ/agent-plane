@@ -720,3 +720,42 @@ func (s *SandboxManager) RemoveWorkspace(
 
 	return nil
 }
+
+func (s *SandboxManager) CreateWorkspaceInitContainer(
+	ctx context.Context,
+	workspaceName string,
+) (string, error) {
+
+	resp, err := s.docker.ContainerCreate(
+		ctx,
+		client.ContainerCreateOptions{
+			Config: &container.Config{
+				Image: "python:3.12-slim",
+				User:  "0:0",
+				Cmd: []string{
+					"chown",
+					"1000:1000",
+					"/workspace",
+				},
+			},
+			HostConfig: &container.HostConfig{
+				NetworkMode: "none",
+				CapDrop:     []string{"ALL"},
+				CapAdd:      []string{"CHOWN"},
+				Mounts: []mount.Mount{
+					{
+						Type:   mount.TypeVolume,
+						Source: workspaceName,
+						Target: "/workspace",
+					},
+				},
+			},
+		},
+	)
+
+	if err != nil {
+		return "", err
+	}
+
+	return resp.ID, nil
+}
