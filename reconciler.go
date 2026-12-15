@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"log/slog"
 
 	enumspb "go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/client"
@@ -63,4 +64,40 @@ func GetSemaphoreState(
 	}
 
 	return state, nil
+}
+
+func ReconcilePermits(
+	ctx context.Context,
+	c client.Client,
+) error {
+
+	state, err := GetSemaphoreState(ctx, c)
+	if err != nil {
+		return err
+	}
+
+	for _, request := range state.Holders {
+
+		terminal, err := IsWorkflowTerminal(ctx, c, request)
+
+		if err != nil {
+			slog.Warn("Failed to verify workflow status",
+				"workflow_id", request.WorkflowID,
+				"run_id", request.RunID,
+				"error", err,
+			)
+			continue
+		}
+
+		if !terminal {
+			continue
+		}
+
+		slog.Warn("Orphaned permit detected",
+			"workflow_id", request.WorkflowID,
+			"run_id", request.RunID,
+		)
+	}
+
+	return nil
 }
