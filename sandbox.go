@@ -99,6 +99,7 @@ func (s *SandboxManager) CreateSandbox(
 				},
 			},
 			Config: &container.Config{
+				User:       "1000:1000",
 				WorkingDir: "/workspace",
 				ExposedPorts: network.PortSet{
 					network.MustParsePort("8080/tcp"): {},
