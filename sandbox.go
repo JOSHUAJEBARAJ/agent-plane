@@ -72,6 +72,7 @@ func (s *SandboxManager) CreateSandbox(
 			// Image: "ubuntu:24.04",
 			Image: "python:3.12-slim",
 			HostConfig: &container.HostConfig{
+				CapDrop: []string{"ALL"},
 				NetworkMode: container.NetworkMode(
 					GetSandboxNetworkName(name),
 				),
