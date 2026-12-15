@@ -220,6 +220,9 @@ func (s *SandboxManager) CreateDownloadContainer(
 						Source:   workspaceName,
 						Target:   "/workspace",
 						ReadOnly: true,
+						VolumeOptions: &mount.VolumeOptions{
+							NoCopy: true,
+						},
 					},
 				},
 			},
@@ -563,6 +566,9 @@ func (s *SandboxManager) CreatePreviewContainer(
 						Source:   workspaceName,
 						Target:   "/workspace",
 						ReadOnly: true,
+						VolumeOptions: &mount.VolumeOptions{
+							NoCopy: true,
+						},
 					},
 				},
 				PortBindings: network.PortMap{
