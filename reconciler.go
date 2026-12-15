@@ -153,6 +153,55 @@ func ReconcilePermits(
 
 	}
 
+	for _, request := range state.Queue {
+
+		terminal, err := IsWorkflowTerminal(ctx, c, request)
+
+		if err != nil {
+			slog.Warn("Failed to verify queued workflow",
+				"run_id", request.RunID,
+				"error", err,
+			)
+			continue
+		}
+
+		if !terminal {
+			continue
+		}
+
+		safe, err := HasNoUnresolvedProvisioning(ctx, c, request)
+		if err != nil || !safe {
+			continue
+		}
+
+		if err := CleanupSandboxActivity(ctx, request.RunID); err != nil {
+			slog.Error("Queued workflow cleanup failed",
+				"run_id", request.RunID,
+				"error", err,
+			)
+			continue
+		}
+
+		err = c.SignalWorkflow(
+			ctx,
+			SemaphoreWorkflowID,
+			"",
+			"release_permit",
+			request,
+		)
+
+		if err != nil {
+			slog.Error("Failed to remove abandoned request",
+				"run_id", request.RunID,
+				"error", err,
+			)
+			continue
+		}
+
+		slog.Info("Abandoned request release signal sent",
+			"run_id", request.RunID,
+		)
+	}
 	return nil
 }
 
