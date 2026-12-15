@@ -73,6 +73,9 @@ func (s *SandboxManager) CreateSandbox(
 			Image: "python:3.12-slim",
 			HostConfig: &container.HostConfig{
 				CapDrop: []string{"ALL"},
+				SecurityOpt: []string{
+					"no-new-privileges:true",
+				},
 				NetworkMode: container.NetworkMode(
 					GetSandboxNetworkName(name),
 				),
