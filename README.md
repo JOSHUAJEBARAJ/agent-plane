@@ -78,33 +78,87 @@ Temporal records workflow progress so a worker restart does not necessarily requ
 
 ### Prerequisites
 
-- Go (use the version declared in `go.mod`)
 - Docker Engine or Docker Desktop with Docker Compose
-- Temporal CLI
-- An API key for a compatible LLM provider
-- curl; optionally jq and k6
+- An API key for an OpenAI-compatible LLM provider
+- curl; optionally Go (version in `go.mod`), jq and k6 for development
 
-### Start local dependencies
+### Run all services in Docker
 
 From the repository root:
 
 ```bash
-docker compose up -d
-temporal server start-dev --db-filename temporal.db
+cp .env.example .env
+# Edit .env: set AGENTPLANE_API_KEYS and your LLM endpoint, key and model.
+docker compose up -d --build --wait
 ```
 
-Run Temporal in a separate terminal. The local database preserves development workflow history across server restarts; it is not a production Temporal deployment.
+Compose runs the API, Temporal worker, persistent Temporal development server (including its UI), Squid proxy, Jaeger, Prometheus and Grafana. A one-shot `sandbox-image` service downloads the Python image required by dynamically created sandboxes, workspace helpers and previews; it exits successfully after preparation. Go and the Temporal CLI are not required on the host.
 
-### Configure and build
+All published ports bind to host loopback. The API and worker use the host Docker socket to manage sibling containers and volumes. They run as root to access the standard socket; this grants host-level Docker privileges and is intended for trusted local development. Set `DOCKER_SOCKET` in `.env` for a nonstandard socket path.
+
+Temporal history, Prometheus data and Grafana data use named volumes. A one-shot `temporal-data-init` service sets the Temporal data directory ownership to UID/GID `1000:1000` before the server starts; it exits successfully after preparation. Existing host `temporal.db` files are left untouched; the container starts with its own database. Temporal uses its [persistent development server](https://docs.temporal.io/cli/command-reference/server), which is intended for local development.
 
 ```bash
-export AGENTPLANE_API_KEYS='alice:alice-secret'
-go mod download
-go build -o agentplane .
-./agentplane --help
+docker compose ps
+docker compose logs -f api worker
+docker compose down
 ```
 
-The API key above is for local examples only. Configure the LLM provider credentials, model and endpoint using the environment variables expected by the current implementation. Start the worker and API server in separate terminals using the executable's worker and API commands. Consult the CLI usage or entry point for the exact command syntax; these launch flags and LLM environment variable names have not been verified against the current repository.
+`down` retains data volumes. Do not add `--volumes` unless you intend to delete the Compose-managed data. Dynamically created workspaces and previews retain their existing lifecycle; stopping Compose does not remove them.
+
+Grafana provisions its Prometheus data source and all three dashboards automatically. Login uses the credentials in `.env` (defaults in the example: `admin` / `admin`). For an existing Grafana volume, its stored login remains in effect.
+
+### Repository layout
+
+```text
+cmd/agentplane/                 Executable entry point
+internal/agentplane/            API, CLI, workflows, runtime and sandbox management
+  cli.go                       Command dispatch
+  llm.go                       LLM client and protocol types
+  config.go                    Environment configuration
+  server.go, auth*.go           HTTP API and authentication
+  workflow.go, activities.go    Durable agent execution
+  sandbox*.go, workspace.go    Docker isolation and artifacts
+deploy/
+  docker/Dockerfile            Multi-stage application image
+  proxy/squid.conf             Sandbox egress policy
+  prometheus/prometheus.yml    Container service scrape targets
+  grafana/                     Dashboards and provisioning
+examples/inputs/               Sample upload files
+tests/load/                    k6 load tests
+docker-compose.yaml            Complete local stack
+.env.example                   Configuration template
+```
+
+The runtime remains one internal Go package because the API, workflow activities and tool registry share types and lifecycle behavior. API and worker run as separate containers using the same image.
+
+### Configuration
+
+| Variable | Purpose | Host default |
+| --- | --- | --- |
+| `AGENTPLANE_API_KEYS` | Comma-separated `user:secret` bearer keys | Required by API |
+| `LLM_BASE_URL` | Provider API URL, including `/v1` where required | Required for task execution |
+| `LLM_API_KEY` | Provider credential | Required for task execution |
+| `LLM_MODEL` | Provider model ID | Required for task execution |
+| `TEMPORAL_ADDRESS` | Temporal gRPC endpoint | `localhost:7233` |
+| `AGENTPLANE_HTTP_ADDR` | API listen address | `127.0.0.1:8080` |
+| `AGENTPLANE_WORKER_METRICS_ADDR` | Worker metrics listen address | `127.0.0.1:9091` |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | OTLP trace endpoint | `http://localhost:4317` |
+| `DOCKER_SOCKET` | Host socket mounted by Compose | `/var/run/docker.sock` |
+
+Compose sets the internal service addresses and listen interfaces automatically. `.env` configures Compose; host Go processes require exported environment variables. API and worker can start without LLM settings, but task execution requires all three LLM variables.
+
+### Build or run the CLI locally
+
+```bash
+go build -o bin/agentplane ./cmd/agentplane
+export AGENTPLANE_API_KEYS='alice:alice-secret'
+# With the Compose stack running, CLI commands connect to localhost:7233.
+./bin/agentplane submit "What time is it?"
+./bin/agentplane status <workflow-id>
+```
+
+To run host processes instead of the API and worker containers, stop those two services and export your LLM variables, then run `./bin/agentplane worker` and `./bin/agentplane server` in separate terminals.
 
 ### Local service endpoints
 
@@ -210,7 +264,7 @@ The `builder` mode allows execution and file-writing tools. The `read-only` poli
 
 ## Observability
 
-Three Grafana dashboards are available under `grafana/dashboards/` for manual import:
+Three Grafana dashboards are available under `deploy/grafana/dashboards/` and provisioned automatically:
 
 | Dashboard | Panels |
 | --- | --- |
@@ -218,7 +272,7 @@ Three Grafana dashboards are available under `grafana/dashboards/` for manual im
 | Agent Execution | Active workflows, submitted tasks, outcomes, P95 execution duration |
 | LLM and Tools | Token usage, tool executions, P95 tool latency, tool failure rate |
 
-Configure the Grafana Prometheus data source with `http://prometheus:9090` when both services are running in the same Compose network. Import the exported JSON dashboards and select the data source if prompted.
+The provisioned Prometheus data source uses `http://prometheus:9090`. Prometheus scrapes the API at `api:8080` and the worker at `worker:9091` on the Compose network.
 
 Jaeger provides distributed traces across the API and worker, including LLM calls and tool execution spans. Structured logs support request correlation and troubleshooting.
 
@@ -237,6 +291,14 @@ Metric caveats: active agents include queued workflows; token counts are not bil
 | Single-host Docker deployment | Keeps the MVP reproducible without Kubernetes; distributed scheduling and host failover are deferred |
 
 ## Validation and demos
+
+Run the Go checks after changes:
+
+```bash
+go test ./...
+go vet ./...
+```
+
 
 The development implementation has been exercised with workflow execution, worker interruption, cancellation and sandbox cleanup, concurrency limits, file uploads, artifact access, preview lifecycle, network restrictions, load tests and distributed traces. Some negative-path and security tests remain incomplete.
 
@@ -270,7 +332,7 @@ Known limitations and deferred work:
 - Automatic resource reconciliation and recovery.
 - Distributed sandbox scheduling and durable artifact storage.
 - Production authentication, secret management and network policy.
-- Improved metric semantics, dashboard provisioning and automated integration tests.
+- Improved metric semantics and broader automated integration tests.
 
 ## Author
 

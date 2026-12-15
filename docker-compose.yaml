@@ -1,38 +1,151 @@
+x-agentplane: &agentplane
+  image: agentplane:local
+  build:
+    context: .
+    dockerfile: deploy/docker/Dockerfile
+  init: true
+  restart: unless-stopped
+  stop_grace_period: 40s
+  volumes:
+    - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
+
 services:
+  temporal-data-init:
+    image: temporalio/temporal:1.10.2
+    user: "0:0"
+    entrypoint: ["chown", "1000:1000", "/var/lib/temporal"]
+    restart: "no"
+    network_mode: none
+    volumes:
+      - temporal-data:/var/lib/temporal
+
+  temporal:
+    image: temporalio/temporal:1.10.2
+    restart: unless-stopped
+    command: ["server", "start-dev", "--ip", "0.0.0.0", "--db-filename", "/var/lib/temporal/temporal.db"]
+    ports:
+      - "127.0.0.1:7233:7233"
+      - "127.0.0.1:8233:8233"
+    volumes:
+      - temporal-data:/var/lib/temporal
+    depends_on:
+      temporal-data-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "temporal", "--address", "127.0.0.1:7233", "operator", "cluster", "health"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  # The Docker SDK creates containers without pulling their images. Preload the
+  # image used by sandboxes, workspace helpers and previews on the same daemon.
+  sandbox-image:
+    image: python:3.12-slim
+    command: ["python", "-c", "print('AgentPlane sandbox image ready')"]
+    restart: "no"
+    network_mode: none
+
+  api:
+    <<: *agentplane
+    command: ["server"]
+    environment:
+      AGENTPLANE_API_KEYS: ${AGENTPLANE_API_KEYS:?Set AGENTPLANE_API_KEYS in .env}
+      AGENTPLANE_HTTP_ADDR: 0.0.0.0:8080
+      TEMPORAL_ADDRESS: temporal:7233
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+      DOCKER_HOST: unix:///var/run/docker.sock
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      temporal:
+        condition: service_healthy
+      sandbox-image:
+        condition: service_completed_successfully
+      jaeger:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  worker:
+    <<: *agentplane
+    command: ["worker"]
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      AGENTPLANE_WORKER_METRICS_ADDR: 0.0.0.0:9091
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+      DOCKER_HOST: unix:///var/run/docker.sock
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+    ports:
+      - "127.0.0.1:9091:9091"
+    depends_on:
+      temporal:
+        condition: service_healthy
+      sandbox-image:
+        condition: service_completed_successfully
+      squid:
+        condition: service_started
+      jaeger:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:9091/metrics"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
   squid:
     image: ubuntu/squid:latest
     container_name: agentplane-proxy
     restart: unless-stopped
     volumes:
-      - ./proxy/squid.conf:/etc/squid/squid.conf:ro
+      - ./deploy/proxy/squid.conf:/etc/squid/squid.conf:ro
     networks:
       - proxy-external
+
   jaeger:
     image: jaegertracing/jaeger:2.8.0
+    restart: unless-stopped
     ports:
       - "127.0.0.1:16686:16686"
       - "127.0.0.1:4317:4317"
       - "127.0.0.1:4318:4318"
+
   prometheus:
     image: prom/prometheus:v3.5.0
+    restart: unless-stopped
     ports:
       - "127.0.0.1:9090:9090"
     volumes:
-      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
 
   grafana:
     image: grafana/grafana:12.1.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
     ports:
       - "127.0.0.1:3000:3000"
     volumes:
       - grafana-data:/var/lib/grafana
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
     depends_on:
       - prometheus
 
 volumes:
+  temporal-data:
   prometheus-data:
   grafana-data:
+
 networks:
   proxy-external:
     name: agentplane-external

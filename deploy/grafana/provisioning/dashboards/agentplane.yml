@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: AgentPlane
+    folder: AgentPlane
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

@@ -1,3 +1,8 @@
 /learning/
-temporal.db
-agentplane
+/temporal.db*
+/agentplane
+/bin/
+.env
+.env.*
+!.env.example
+.DS_Store
