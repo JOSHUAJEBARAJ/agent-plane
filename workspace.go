@@ -402,6 +402,9 @@ func (s *SandboxManager) CreateUploadContainer(
 						Source:   workspaceName,
 						Target:   "/workspace",
 						ReadOnly: false,
+						VolumeOptions: &mount.VolumeOptions{
+							NoCopy: true,
+						},
 					},
 				},
 			},
@@ -490,6 +493,8 @@ func (s *SandboxManager) UploadFromReader(
 		Name:     filename,
 		Mode:     0644,
 		Size:     size,
+		Uid:      1000,
+		Gid:      1000,
 		Typeflag: tar.TypeReg,
 	}
 
@@ -511,6 +516,7 @@ func (s *SandboxManager) UploadFromReader(
 		client.CopyToContainerOptions{
 			DestinationPath: "/workspace",
 			Content:         &buf,
+			CopyUIDGID:      true,
 		},
 	)
 
