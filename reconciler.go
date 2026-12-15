@@ -39,3 +39,28 @@ func IsWorkflowTerminal(
 		return false, nil
 	}
 }
+
+func GetSemaphoreState(
+	ctx context.Context,
+	c client.Client,
+) (SemaphoreState, error) {
+
+	var state SemaphoreState
+
+	result, err := c.QueryWorkflow(
+		ctx,
+		SemaphoreWorkflowID,
+		"",
+		"semaphore_state",
+	)
+
+	if err != nil {
+		return state, err
+	}
+
+	if err := result.Get(&state); err != nil {
+		return state, err
+	}
+
+	return state, nil
+}
