@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"log/slog"
 	"net/netip"
 	"os"
 	"path"
@@ -788,4 +789,33 @@ func (s *SandboxManager) WaitForContainer(
 	case <-ctx.Done():
 		return ctx.Err()
 	}
+}
+
+func (s *SandboxManager) InitializeWorkspaceOwnership(
+	ctx context.Context,
+	workspaceName string,
+) error {
+
+	id, err := s.CreateWorkspaceInitContainer(ctx, workspaceName)
+	if err != nil {
+		return err
+	}
+
+	defer func() {
+		cleanupCtx, cancel := context.WithTimeout(
+			context.Background(),
+			30*time.Second,
+		)
+		defer cancel()
+
+		if err := s.RemoveSandbox(cleanupCtx, id); err != nil {
+			slog.Error("workspace init cleanup failed", "error", err)
+		}
+	}()
+
+	if err := s.StartSandbox(ctx, id); err != nil {
+		return err
+	}
+
+	return s.WaitForContainer(ctx, id)
 }
