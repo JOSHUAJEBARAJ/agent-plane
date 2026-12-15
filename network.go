@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"fmt"
 
+	"github.com/containerd/errdefs"
 	"github.com/moby/moby/client"
 )
 
@@ -28,4 +30,40 @@ func (s *SandboxManager) CreateSandboxNetwork(
 	)
 
 	return err
+}
+
+func (s *SandboxManager) InspectSandboxNetwork(
+	ctx context.Context,
+	name string,
+) (bool, error) {
+
+	resp, err := s.cli.NetworkInspect(
+		ctx,
+		name,
+		client.NetworkInspectOptions{},
+	)
+
+	if err != nil {
+		if errdefs.IsNotFound(err) {
+			return false, nil
+		}
+
+		return false, err
+	}
+
+	network := resp.Network
+
+	if network.Labels["agentplane.managed"] != "true" {
+		return false, fmt.Errorf("network is not managed by AgentPlane")
+	}
+
+	if network.Driver != "bridge" {
+		return false, fmt.Errorf("invalid network driver")
+	}
+
+	if !network.Internal {
+		return false, fmt.Errorf("network is not internal")
+	}
+
+	return true, nil
 }
