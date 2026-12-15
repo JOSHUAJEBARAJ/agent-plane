@@ -1,4 +1,12 @@
 services:
+  squid:
+    image: ubuntu/squid:latest
+    container_name: agentplane-proxy
+    restart: unless-stopped
+    volumes:
+      - ./proxy/squid.conf:/etc/squid/squid.conf:ro
+    networks:
+      - proxy-external
   jaeger:
     image: jaegertracing/jaeger:2.8.0
     ports:
@@ -25,3 +33,7 @@ services:
 volumes:
   prometheus-data:
   grafana-data:
+networks:
+  proxy-external:
+    name: agentplane-external
+    driver: bridge
