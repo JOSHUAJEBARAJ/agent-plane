@@ -101,3 +101,77 @@ func ReconcilePermits(
 
 	return nil
 }
+
+// clean up orphan sanbox
+
+func CleanupOrphanedSandbox(
+	ctx context.Context,
+	request PermitRequest,
+) error {
+
+	return CleanupSandboxActivity(ctx, request.RunID)
+}
+
+func HasNoUnresolvedProvisioning(
+	ctx context.Context,
+	c client.Client,
+	request PermitRequest,
+) (bool, error) {
+
+	iterator := c.GetWorkflowHistory(
+		ctx,
+		request.WorkflowID,
+		request.RunID,
+		false,
+		enumspb.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT,
+	)
+
+	var scheduledEventID int64
+	var attempt int32
+	completed := false
+
+	for iterator.HasNext() {
+		event, err := iterator.Next()
+		if err != nil {
+			return false, err
+		}
+
+		switch event.GetEventType() {
+
+		case enumspb.EVENT_TYPE_ACTIVITY_TASK_SCHEDULED:
+			attrs := event.GetActivityTaskScheduledEventAttributes()
+
+			if attrs.GetActivityType().GetName() == "ProvisionSandboxActivity" {
+				if scheduledEventID != 0 {
+					return false, nil
+				}
+
+				scheduledEventID = event.GetEventId()
+			}
+
+		case enumspb.EVENT_TYPE_ACTIVITY_TASK_STARTED:
+			attrs := event.GetActivityTaskStartedEventAttributes()
+
+			if scheduledEventID != 0 &&
+				attrs.GetScheduledEventId() == scheduledEventID {
+
+				attempt = attrs.GetAttempt()
+			}
+
+		case enumspb.EVENT_TYPE_ACTIVITY_TASK_COMPLETED:
+			attrs := event.GetActivityTaskCompletedEventAttributes()
+
+			if scheduledEventID != 0 &&
+				attrs.GetScheduledEventId() == scheduledEventID {
+
+				completed = true
+			}
+		}
+	}
+
+	if scheduledEventID == 0 {
+		return true, nil
+	}
+
+	return completed && attempt == 1, nil
+}
