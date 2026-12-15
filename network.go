@@ -94,7 +94,23 @@ func (s *SandboxManager) ConnectProxyToNetwork(
 	networkName string,
 ) error {
 
-	_, err := s.docker.NetworkConnect(
+	resp, err := s.docker.NetworkInspect(
+		ctx,
+		networkName,
+		client.NetworkInspectOptions{},
+	)
+
+	if err != nil {
+		return err
+	}
+
+	for _, container := range resp.Network.Containers {
+		if container.Name == ProxyContainerName {
+			return nil
+		}
+	}
+
+	_, err = s.docker.NetworkConnect(
 		ctx,
 		networkName,
 		client.NetworkConnectOptions{
