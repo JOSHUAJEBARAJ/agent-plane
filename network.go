@@ -120,3 +120,65 @@ func (s *SandboxManager) ConnectProxyToNetwork(
 
 	return err
 }
+
+// Disconnect
+func (s *SandboxManager) DisconnectProxyFromNetwork(
+	ctx context.Context,
+	networkName string,
+) error {
+
+	resp, err := s.docker.NetworkInspect(
+		ctx,
+		networkName,
+		client.NetworkInspectOptions{},
+	)
+
+	if err != nil {
+		if errdefs.IsNotFound(err) {
+			return nil
+		}
+		return err
+	}
+
+	for _, c := range resp.Network.Containers {
+		if c.Name == ProxyContainerName {
+			_, err := s.docker.NetworkDisconnect(
+				ctx,
+				networkName,
+				client.NetworkDisconnectOptions{
+					Container: ProxyContainerName,
+				},
+			)
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (s *SandboxManager) RemoveSandboxNetwork(
+	ctx context.Context,
+	networkName string,
+) error {
+
+	exists, err := s.InspectSandboxNetwork(ctx, networkName)
+	if err != nil {
+		return err
+	}
+
+	if !exists {
+		return nil
+	}
+
+	_, err = s.docker.NetworkRemove(
+		ctx,
+		networkName,
+		client.NetworkRemoveOptions{},
+	)
+
+	if errdefs.IsNotFound(err) {
+		return nil
+	}
+
+	return err
+}
