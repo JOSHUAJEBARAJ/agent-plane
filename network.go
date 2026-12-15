@@ -85,3 +85,22 @@ func (s *SandboxManager) EnsureSandboxNetwork(
 
 	return s.CreateSandboxNetwork(ctx, name)
 }
+
+const ProxyContainerName = "agentplane-proxy"
+
+// connect the internal proxy container with the internal network
+func (s *SandboxManager) ConnectProxyToNetwork(
+	ctx context.Context,
+	networkName string,
+) error {
+
+	_, err := s.docker.NetworkConnect(
+		ctx,
+		networkName,
+		client.NetworkConnectOptions{
+			Container: ProxyContainerName,
+		},
+	)
+
+	return err
+}
