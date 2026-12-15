@@ -170,7 +170,6 @@ func NewExecuteCommandHandler(
 			"timeout",
 			"--kill-after=5s",
 			"30s",
-			"--",
 		}
 
 		wrappedCmd := append(prefix, args.Cmd...)
