@@ -748,6 +748,9 @@ func (s *SandboxManager) CreateWorkspaceInitContainer(
 						Type:   mount.TypeVolume,
 						Source: workspaceName,
 						Target: "/workspace",
+						VolumeOptions: &mount.VolumeOptions{
+							NoCopy: true,
+						},
 					},
 				},
 			},
@@ -772,22 +775,45 @@ func (s *SandboxManager) WaitForContainer(
 		client.ContainerWaitOptions{},
 	)
 
-	select {
-	case err := <-result.Error:
-		return err
+	errCh := result.Error
+	statusCh := result.Result
 
-	case status := <-result.Result:
-		if status.StatusCode != 0 {
-			return fmt.Errorf(
-				"container exited with code %d",
-				status.StatusCode,
+	for {
+		select {
+		case err, ok := <-errCh:
+			if !ok {
+				errCh = nil
+				continue
+			}
+
+			if err != nil {
+				return err
+			}
+
+		case status, ok := <-statusCh:
+			if !ok {
+				return fmt.Errorf(
+					"container wait closed without exit status",
+				)
+			}
+
+			slog.Info("container exited",
+				"container", containerID,
+				"exit_code", status.StatusCode,
 			)
+
+			if status.StatusCode != 0 {
+				return fmt.Errorf(
+					"container exited with code %d",
+					status.StatusCode,
+				)
+			}
+
+			return nil
+
+		case <-ctx.Done():
+			return ctx.Err()
 		}
-
-		return nil
-
-	case <-ctx.Done():
-		return ctx.Err()
 	}
 }
 
@@ -817,5 +843,14 @@ func (s *SandboxManager) InitializeWorkspaceOwnership(
 		return err
 	}
 
-	return s.WaitForContainer(ctx, id)
+	if err := s.WaitForContainer(ctx, id); err != nil {
+		return err
+	}
+
+	slog.Info("workspace ownership initialized",
+		"workspace", workspaceName,
+		"container", id,
+	)
+
+	return nil
 }

@@ -81,6 +81,9 @@ func (s *SandboxManager) CreateSandbox(
 						Type:   mount.TypeVolume,
 						Source: workspaceName,
 						Target: "/workspace",
+						VolumeOptions: &mount.VolumeOptions{
+							NoCopy: true,
+						},
 					},
 				},
 				PortBindings: network.PortMap{
