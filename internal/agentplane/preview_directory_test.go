@@ -19,12 +19,17 @@ func TestPreviewDirectoryDiscovery(t *testing.T) {
 		want      string
 		errorText string
 	}{
-		{name: "root", files: []string{"index.html"}, want: "."},
-		{name: "nested portfolio", files: []string{"portfolio/index.html", "portfolio/style.css"}, want: "portfolio"},
-		{name: "root takes precedence", files: []string{"index.html", "example/index.html"}, want: "."},
-		{name: "ignore dependencies", files: []string{"portfolio/index.html", "node_modules/demo/index.html", ".git/index.html"}, want: "portfolio"},
-		{name: "missing website", files: []string{"report.csv"}, errorText: "no index.html"},
-		{name: "multiple websites", files: []string{"one/index.html", "two/index.html"}, errorText: "multiple websites found"},
+		{name: "root", files: []string{"index.html"}, want: "index.html"},
+		{name: "nested portfolio", files: []string{"portfolio/index.html", "portfolio/style.css"}, want: "portfolio/index.html"},
+		{name: "root takes precedence", files: []string{"index.html", "example/index.html"}, want: "index.html"},
+		{name: "ignore dependencies", files: []string{"portfolio/index.html", "node_modules/demo/index.html", ".git/index.html"}, want: "portfolio/index.html"},
+		{name: "named homepage", files: []string{"portfolio.html", "style.css"}, want: "portfolio.html"},
+		{name: "nested named homepage", files: []string{"my portfolio/Joshua portfolio.html", "my portfolio/style.css"}, want: "my portfolio/Joshua portfolio.html"},
+		{name: "htm homepage", files: []string{"site/home.htm"}, want: "site/home.htm"},
+		{name: "index preferred to other pages", files: []string{"site/index.html", "site/about.html"}, want: "site/index.html"},
+		{name: "ambiguous named pages", files: []string{"portfolio.html", "about.html"}, errorText: "multiple HTML entry points"},
+		{name: "missing website", files: []string{"report.csv"}, errorText: "no HTML files"},
+		{name: "multiple websites", files: []string{"one/index.html", "two/index.html"}, errorText: "multiple HTML entry points"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()

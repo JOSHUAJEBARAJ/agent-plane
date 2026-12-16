@@ -10,6 +10,7 @@ import (
 	"log"
 	"log/slog"
 	"net/netip"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -539,7 +540,7 @@ func (s *SandboxManager) CreatePreviewContainer(
 	if err != nil {
 		return "", err
 	}
-	directory, err := s.FindPreviewDirectory(ctx, workspaceName)
+	entry, err := s.FindPreviewEntryPoint(ctx, workspaceName)
 	if err != nil {
 		return "", err
 	}
@@ -551,14 +552,15 @@ func (s *SandboxManager) CreatePreviewContainer(
 			Name:  GetPreviewName(workspaceName),
 			Config: &container.Config{
 				Labels: map[string]string{
-					"agentplane.managed":      "true",
-					"agentplane.type":         "preview",
-					"agentplane.preview-root": "auto-v1",
+					"agentplane.managed":       "true",
+					"agentplane.type":          "preview",
+					"agentplane.preview-root":  "auto-v2",
+					"agentplane.preview-entry": entry.Filename,
 				},
 				Cmd: []string{
 					"python", "-m", "http.server",
 					"8080", "--bind", "0.0.0.0",
-					"--directory", directory,
+					"--directory", entry.Directory,
 				},
 				WorkingDir: "/workspace",
 				ExposedPorts: network.PortSet{
@@ -617,7 +619,7 @@ func (s *SandboxManager) StartPreview(
 		if err != nil {
 			return "", err
 		}
-		if info.Container.Config.Labels["agentplane.preview-root"] != "auto-v1" {
+		if info.Container.Config.Labels["agentplane.preview-root"] != "auto-v2" {
 			if err := s.RemoveSandbox(ctx, containerID); err != nil {
 				return "", err
 			}
@@ -675,6 +677,14 @@ func (s *SandboxManager) StartPreview(
 		"http://localhost:%s",
 		port,
 	)
+
+	info, err := s.docker.ContainerInspect(ctx, containerID, client.ContainerInspectOptions{})
+	if err != nil {
+		return "", err
+	}
+	if filename := info.Container.Config.Labels["agentplane.preview-entry"]; filename != "" && filename != "index.html" {
+		previewURL += "/" + url.PathEscape(filename)
+	}
 
 	err = s.WaitForContainerReady(ctx, containerID)
 	if err != nil {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"path"
 	"strings"
 	"time"
 )
@@ -13,27 +14,31 @@ const previewDirectoryScript = `import os, pathlib, sys
 root = pathlib.Path(sys.argv[1]).resolve()
 ignored = {"node_modules", ".git", ".venv", "venv", "__pycache__"}
 
-def valid_index(directory):
-    index = directory / "index.html"
-    return not index.is_symlink() and index.is_file()
+def valid_html(file):
+    return not file.is_symlink() and file.is_file()
 
-if valid_index(root):
-    print(root)
+if valid_html(root / "index.html"):
+    print(root / "index.html")
     sys.exit(0)
 
-matches = []
+indexes, pages = [], []
 for directory, dirs, files in os.walk(root, followlinks=False):
     parent = pathlib.Path(directory)
     dirs[:] = sorted(d for d in dirs if d not in ignored and not (parent / d).is_symlink())
-    if "index.html" in files and valid_index(parent):
-        matches.append(parent)
+    for name in sorted(files):
+        file = parent / name
+        if file.suffix.lower() in {".html", ".htm"} and valid_html(file):
+            pages.append(file)
+            if name == "index.html":
+                indexes.append(file)
 
+matches = indexes if indexes else pages
 if not matches:
-    print("Preview unavailable: no index.html found in the workspace. Generate a static website first.", file=sys.stderr)
+    print("Preview unavailable: no HTML files found in the workspace. Generate a static website first.", file=sys.stderr)
     sys.exit(2)
 if len(matches) > 1:
-    names = ", ".join(str(p.relative_to(root) / "index.html") for p in sorted(matches)[:10])
-    print("Preview unavailable: multiple websites found (" + names + "). Keep one website or place its index.html at the workspace root.", file=sys.stderr)
+    names = ", ".join(str(p.relative_to(root)) for p in sorted(matches)[:10])
+    print("Preview unavailable: multiple HTML entry points found (" + names + "). Name the intended homepage index.html at the workspace root.", file=sys.stderr)
     sys.exit(2)
 print(matches[0])
 `
@@ -42,10 +47,15 @@ type previewContentError struct{ message string }
 
 func (e *previewContentError) Error() string { return e.message }
 
-func (s *SandboxManager) FindPreviewDirectory(ctx context.Context, workspaceName string) (string, error) {
+type previewEntryPoint struct {
+	Directory string
+	Filename  string
+}
+
+func (s *SandboxManager) FindPreviewEntryPoint(ctx context.Context, workspaceName string) (previewEntryPoint, error) {
 	id, err := s.CreateDownloadContainer(ctx, workspaceName)
 	if err != nil {
-		return "", err
+		return previewEntryPoint{}, err
 	}
 	defer func() {
 		cleanupCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -55,21 +65,21 @@ func (s *SandboxManager) FindPreviewDirectory(ctx context.Context, workspaceName
 		}
 	}()
 	if err := s.StartSandbox(ctx, id); err != nil {
-		return "", err
+		return previewEntryPoint{}, err
 	}
 	result, err := s.ExecuteCommand(ctx, id, []string{"python", "-c", previewDirectoryScript, "/workspace"})
 	if err != nil {
-		return "", err
+		return previewEntryPoint{}, err
 	}
 	if result.ExitCode == 2 {
-		return "", &previewContentError{message: strings.TrimSpace(result.Stderr)}
+		return previewEntryPoint{}, &previewContentError{message: strings.TrimSpace(result.Stderr)}
 	}
 	if result.ExitCode != 0 {
-		return "", fmt.Errorf("preview directory discovery failed: %s", result.Stderr)
+		return previewEntryPoint{}, fmt.Errorf("preview directory discovery failed: %s", result.Stderr)
 	}
-	directory := strings.TrimSuffix(result.Stdout, "\n")
-	if directory != "/workspace" && !strings.HasPrefix(directory, "/workspace/") {
-		return "", fmt.Errorf("preview directory is outside the workspace")
+	file := strings.TrimSuffix(result.Stdout, "\n")
+	if !strings.HasPrefix(file, "/workspace/") || path.Clean(file) != file {
+		return previewEntryPoint{}, fmt.Errorf("preview entry point is outside the workspace")
 	}
-	return directory, nil
+	return previewEntryPoint{Directory: path.Dir(file), Filename: path.Base(file)}, nil
 }
