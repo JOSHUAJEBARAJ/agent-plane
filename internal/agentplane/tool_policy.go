@@ -30,7 +30,6 @@ func IsToolAllowed(mode ExecutionMode, toolName string) bool {
 			"write_file",
 			"execute_command",
 			"start_background_command",
-			"expose_port",
 			"register_artifact":
 			return true
 		default:

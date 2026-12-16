@@ -11,6 +11,7 @@ import (
 
 func GetToolMaxAttempts(toolName string) int32 {
 	switch toolName {
+	// Keep the retired expose_port retry policy stable for workflow replay.
 	case "read_file", "list_files", "write_file", "expose_port":
 		return 3
 	default:

@@ -269,7 +269,6 @@ curl -X POST "http://localhost:8080/tasks/$TASK_ID/cancel" \
 | `read_file` | Read workspace files |
 | `write_file` | Write workspace files |
 | `list_files` | List workspace contents |
-| `expose_port` | Discover a published sandbox port |
 | `register_artifact` | Register an output file for retrieval |
 | `get_current_time` | Retrieve the current time |
 | `add` | Basic arithmetic tool |

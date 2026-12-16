@@ -1,0 +1,241 @@
+order_id,order_date,product,category,quantity,unit_price_usd,revenue_usd,region
+ORD-0001,2026-01-03,Monitor,Electronics,4,249,996,East
+ORD-0002,2026-01-04,Mechanical Keyboard,Accessories,3,89,267,North
+ORD-0003,2026-01-05,Bluetooth Speaker,Audio,2,69,138,East
+ORD-0004,2026-01-05,USB-C Hub,Accessories,4,59,236,East
+ORD-0005,2026-01-06,Laptop Stand,Accessories,4,39,156,West
+ORD-0006,2026-01-06,Webcam,Electronics,3,79,237,East
+ORD-0007,2026-01-07,Laptop Stand,Accessories,1,39,39,South
+ORD-0008,2026-01-07,Mechanical Keyboard,Accessories,3,89,267,West
+ORD-0009,2026-01-08,Headphones,Audio,1,129,129,North
+ORD-0010,2026-01-08,Headphones,Audio,4,129,516,West
+ORD-0011,2026-01-09,Bluetooth Speaker,Audio,4,69,276,West
+ORD-0012,2026-01-09,Headphones,Audio,3,129,387,South
+ORD-0013,2026-01-09,Headphones,Audio,4,129,516,North
+ORD-0014,2026-01-09,Mechanical Keyboard,Accessories,4,89,356,South
+ORD-0015,2026-01-12,Bluetooth Speaker,Audio,4,69,276,South
+ORD-0016,2026-01-12,Monitor,Electronics,1,249,249,East
+ORD-0017,2026-01-13,Webcam,Electronics,4,79,316,West
+ORD-0018,2026-01-17,Desk Lamp,Office,2,45,90,West
+ORD-0019,2026-01-17,Laptop Stand,Accessories,3,39,117,South
+ORD-0020,2026-01-18,Monitor,Electronics,1,249,249,South
+ORD-0021,2026-01-18,Webcam,Electronics,2,79,158,South
+ORD-0022,2026-01-19,Bluetooth Speaker,Audio,3,69,207,South
+ORD-0023,2026-01-19,Headphones,Audio,1,129,129,West
+ORD-0024,2026-01-19,Mechanical Keyboard,Accessories,2,89,178,North
+ORD-0025,2026-01-20,Headphones,Audio,1,129,129,East
+ORD-0026,2026-01-22,Headphones,Audio,1,129,129,South
+ORD-0027,2026-01-22,Monitor,Electronics,1,249,249,North
+ORD-0028,2026-01-23,USB-C Hub,Accessories,3,59,177,North
+ORD-0029,2026-01-24,Laptop Stand,Accessories,3,39,117,West
+ORD-0030,2026-01-24,Mechanical Keyboard,Accessories,2,89,178,North
+ORD-0031,2026-01-24,Webcam,Electronics,1,79,79,East
+ORD-0032,2026-01-24,Webcam,Electronics,1,79,79,West
+ORD-0033,2026-01-25,Headphones,Audio,3,129,387,East
+ORD-0034,2026-01-25,Webcam,Electronics,1,79,79,South
+ORD-0035,2026-01-26,Mechanical Keyboard,Accessories,2,89,178,West
+ORD-0036,2026-01-27,Laptop Stand,Accessories,4,39,156,North
+ORD-0037,2026-01-28,Headphones,Audio,1,129,129,South
+ORD-0038,2026-01-28,Laptop Stand,Accessories,1,39,39,North
+ORD-0039,2026-01-28,Monitor,Electronics,1,249,249,East
+ORD-0040,2026-01-28,USB-C Hub,Accessories,3,59,177,East
+ORD-0041,2026-02-01,USB-C Hub,Accessories,1,59,59,West
+ORD-0042,2026-02-02,Headphones,Audio,1,129,129,West
+ORD-0043,2026-02-02,Monitor,Electronics,2,249,498,North
+ORD-0044,2026-02-03,Desk Lamp,Office,3,45,135,South
+ORD-0045,2026-02-03,Laptop Stand,Accessories,1,39,39,South
+ORD-0046,2026-02-03,Laptop Stand,Accessories,2,39,78,East
+ORD-0047,2026-02-03,Webcam,Electronics,1,79,79,South
+ORD-0048,2026-02-04,Headphones,Audio,2,129,258,North
+ORD-0049,2026-02-05,Desk Lamp,Office,2,45,90,West
+ORD-0050,2026-02-05,Mechanical Keyboard,Accessories,4,89,356,East
+ORD-0051,2026-02-05,Mechanical Keyboard,Accessories,4,89,356,South
+ORD-0052,2026-02-06,Bluetooth Speaker,Audio,1,69,69,West
+ORD-0053,2026-02-07,Mechanical Keyboard,Accessories,4,89,356,South
+ORD-0054,2026-02-07,Webcam,Electronics,3,79,237,East
+ORD-0055,2026-02-08,Headphones,Audio,4,129,516,West
+ORD-0056,2026-02-08,Laptop Stand,Accessories,1,39,39,North
+ORD-0057,2026-02-09,Bluetooth Speaker,Audio,2,69,138,East
+ORD-0058,2026-02-09,Desk Lamp,Office,2,45,90,North
+ORD-0059,2026-02-09,Desk Lamp,Office,2,45,90,West
+ORD-0060,2026-02-09,Laptop Stand,Accessories,2,39,78,West
+ORD-0061,2026-02-09,Laptop Stand,Accessories,4,39,156,West
+ORD-0062,2026-02-10,Bluetooth Speaker,Audio,3,69,207,South
+ORD-0063,2026-02-12,Monitor,Electronics,2,249,498,North
+ORD-0064,2026-02-13,Headphones,Audio,2,129,258,North
+ORD-0065,2026-02-14,Headphones,Audio,3,129,387,West
+ORD-0066,2026-02-15,Mechanical Keyboard,Accessories,1,89,89,North
+ORD-0067,2026-02-15,USB-C Hub,Accessories,3,59,177,West
+ORD-0068,2026-02-16,Mechanical Keyboard,Accessories,4,89,356,South
+ORD-0069,2026-02-18,Mechanical Keyboard,Accessories,2,89,178,West
+ORD-0070,2026-02-19,Desk Lamp,Office,2,45,90,North
+ORD-0071,2026-02-19,Laptop Stand,Accessories,2,39,78,South
+ORD-0072,2026-02-19,Mechanical Keyboard,Accessories,1,89,89,North
+ORD-0073,2026-02-20,Bluetooth Speaker,Audio,1,69,69,North
+ORD-0074,2026-02-20,USB-C Hub,Accessories,3,59,177,North
+ORD-0075,2026-02-22,Desk Lamp,Office,2,45,90,East
+ORD-0076,2026-02-22,Headphones,Audio,3,129,387,North
+ORD-0077,2026-02-22,USB-C Hub,Accessories,1,59,59,North
+ORD-0078,2026-02-22,Webcam,Electronics,4,79,316,East
+ORD-0079,2026-02-23,Desk Lamp,Office,2,45,90,East
+ORD-0080,2026-02-26,Laptop Stand,Accessories,3,39,117,North
+ORD-0081,2026-03-01,Headphones,Audio,3,129,387,North
+ORD-0082,2026-03-01,Mechanical Keyboard,Accessories,4,89,356,South
+ORD-0083,2026-03-03,Mechanical Keyboard,Accessories,3,89,267,South
+ORD-0084,2026-03-05,Monitor,Electronics,2,249,498,North
+ORD-0085,2026-03-06,Bluetooth Speaker,Audio,3,69,207,East
+ORD-0086,2026-03-06,Webcam,Electronics,3,79,237,West
+ORD-0087,2026-03-07,Bluetooth Speaker,Audio,2,69,138,West
+ORD-0088,2026-03-07,Headphones,Audio,2,129,258,West
+ORD-0089,2026-03-08,Desk Lamp,Office,2,45,90,South
+ORD-0090,2026-03-08,Laptop Stand,Accessories,1,39,39,West
+ORD-0091,2026-03-08,USB-C Hub,Accessories,2,59,118,North
+ORD-0092,2026-03-09,Headphones,Audio,2,129,258,South
+ORD-0093,2026-03-11,Headphones,Audio,4,129,516,East
+ORD-0094,2026-03-11,Monitor,Electronics,4,249,996,West
+ORD-0095,2026-03-12,Bluetooth Speaker,Audio,3,69,207,West
+ORD-0096,2026-03-12,Laptop Stand,Accessories,4,39,156,East
+ORD-0097,2026-03-13,Headphones,Audio,1,129,129,North
+ORD-0098,2026-03-13,USB-C Hub,Accessories,1,59,59,South
+ORD-0099,2026-03-13,Webcam,Electronics,3,79,237,North
+ORD-0100,2026-03-14,Bluetooth Speaker,Audio,2,69,138,South
+ORD-0101,2026-03-14,Desk Lamp,Office,2,45,90,North
+ORD-0102,2026-03-14,Mechanical Keyboard,Accessories,2,89,178,East
+ORD-0103,2026-03-15,Webcam,Electronics,1,79,79,West
+ORD-0104,2026-03-18,Laptop Stand,Accessories,2,39,78,North
+ORD-0105,2026-03-18,Webcam,Electronics,4,79,316,North
+ORD-0106,2026-03-22,Bluetooth Speaker,Audio,2,69,138,South
+ORD-0107,2026-03-22,Headphones,Audio,4,129,516,South
+ORD-0108,2026-03-22,Monitor,Electronics,2,249,498,North
+ORD-0109,2026-03-22,USB-C Hub,Accessories,1,59,59,East
+ORD-0110,2026-03-22,USB-C Hub,Accessories,4,59,236,South
+ORD-0111,2026-03-23,Bluetooth Speaker,Audio,2,69,138,West
+ORD-0112,2026-03-24,Webcam,Electronics,1,79,79,East
+ORD-0113,2026-03-25,Bluetooth Speaker,Audio,1,69,69,West
+ORD-0114,2026-03-25,Headphones,Audio,3,129,387,West
+ORD-0115,2026-03-25,Laptop Stand,Accessories,3,39,117,South
+ORD-0116,2026-03-26,Headphones,Audio,2,129,258,South
+ORD-0117,2026-03-26,Laptop Stand,Accessories,3,39,117,North
+ORD-0118,2026-03-26,Mechanical Keyboard,Accessories,3,89,267,West
+ORD-0119,2026-03-27,Laptop Stand,Accessories,4,39,156,East
+ORD-0120,2026-03-28,Monitor,Electronics,3,249,747,North
+ORD-0121,2026-04-02,Mechanical Keyboard,Accessories,4,89,356,South
+ORD-0122,2026-04-03,Desk Lamp,Office,1,45,45,West
+ORD-0123,2026-04-03,USB-C Hub,Accessories,2,59,118,South
+ORD-0124,2026-04-05,Headphones,Audio,4,129,516,North
+ORD-0125,2026-04-05,Mechanical Keyboard,Accessories,1,89,89,South
+ORD-0126,2026-04-05,Webcam,Electronics,2,79,158,West
+ORD-0127,2026-04-06,Headphones,Audio,4,129,516,East
+ORD-0128,2026-04-06,Laptop Stand,Accessories,4,39,156,North
+ORD-0129,2026-04-07,Mechanical Keyboard,Accessories,3,89,267,West
+ORD-0130,2026-04-09,Headphones,Audio,2,129,258,East
+ORD-0131,2026-04-09,Mechanical Keyboard,Accessories,4,89,356,West
+ORD-0132,2026-04-10,Headphones,Audio,2,129,258,North
+ORD-0133,2026-04-10,Monitor,Electronics,3,249,747,West
+ORD-0134,2026-04-11,Bluetooth Speaker,Audio,3,69,207,South
+ORD-0135,2026-04-11,Laptop Stand,Accessories,4,39,156,West
+ORD-0136,2026-04-12,Headphones,Audio,1,129,129,South
+ORD-0137,2026-04-12,Headphones,Audio,1,129,129,West
+ORD-0138,2026-04-14,Monitor,Electronics,3,249,747,West
+ORD-0139,2026-04-15,Bluetooth Speaker,Audio,4,69,276,East
+ORD-0140,2026-04-15,Desk Lamp,Office,1,45,45,South
+ORD-0141,2026-04-15,Headphones,Audio,2,129,258,East
+ORD-0142,2026-04-15,Webcam,Electronics,3,79,237,North
+ORD-0143,2026-04-15,Webcam,Electronics,4,79,316,West
+ORD-0144,2026-04-16,Mechanical Keyboard,Accessories,1,89,89,North
+ORD-0145,2026-04-17,Headphones,Audio,1,129,129,East
+ORD-0146,2026-04-18,Bluetooth Speaker,Audio,4,69,276,South
+ORD-0147,2026-04-19,Webcam,Electronics,3,79,237,West
+ORD-0148,2026-04-20,Headphones,Audio,2,129,258,North
+ORD-0149,2026-04-21,Laptop Stand,Accessories,3,39,117,West
+ORD-0150,2026-04-22,Laptop Stand,Accessories,3,39,117,West
+ORD-0151,2026-04-23,Mechanical Keyboard,Accessories,2,89,178,South
+ORD-0152,2026-04-25,Headphones,Audio,1,129,129,North
+ORD-0153,2026-04-25,Headphones,Audio,3,129,387,West
+ORD-0154,2026-04-25,Headphones,Audio,3,129,387,West
+ORD-0155,2026-04-27,Desk Lamp,Office,2,45,90,North
+ORD-0156,2026-04-27,Laptop Stand,Accessories,4,39,156,West
+ORD-0157,2026-04-27,USB-C Hub,Accessories,2,59,118,West
+ORD-0158,2026-04-27,Webcam,Electronics,4,79,316,West
+ORD-0159,2026-04-28,Laptop Stand,Accessories,3,39,117,North
+ORD-0160,2026-04-28,USB-C Hub,Accessories,1,59,59,West
+ORD-0161,2026-05-01,USB-C Hub,Accessories,3,59,177,South
+ORD-0162,2026-05-03,Bluetooth Speaker,Audio,3,69,207,South
+ORD-0163,2026-05-03,Headphones,Audio,4,129,516,South
+ORD-0164,2026-05-03,Monitor,Electronics,2,249,498,South
+ORD-0165,2026-05-04,Headphones,Audio,3,129,387,South
+ORD-0166,2026-05-05,Laptop Stand,Accessories,1,39,39,South
+ORD-0167,2026-05-08,Mechanical Keyboard,Accessories,3,89,267,North
+ORD-0168,2026-05-09,Bluetooth Speaker,Audio,1,69,69,West
+ORD-0169,2026-05-09,Mechanical Keyboard,Accessories,4,89,356,East
+ORD-0170,2026-05-09,Monitor,Electronics,2,249,498,South
+ORD-0171,2026-05-10,Desk Lamp,Office,2,45,90,South
+ORD-0172,2026-05-10,Mechanical Keyboard,Accessories,2,89,178,East
+ORD-0173,2026-05-10,Mechanical Keyboard,Accessories,4,89,356,North
+ORD-0174,2026-05-11,USB-C Hub,Accessories,4,59,236,South
+ORD-0175,2026-05-12,Mechanical Keyboard,Accessories,2,89,178,East
+ORD-0176,2026-05-12,USB-C Hub,Accessories,3,59,177,West
+ORD-0177,2026-05-13,Laptop Stand,Accessories,1,39,39,West
+ORD-0178,2026-05-13,Laptop Stand,Accessories,2,39,78,South
+ORD-0179,2026-05-14,Desk Lamp,Office,2,45,90,North
+ORD-0180,2026-05-15,Desk Lamp,Office,4,45,180,North
+ORD-0181,2026-05-15,Headphones,Audio,4,129,516,North
+ORD-0182,2026-05-15,Headphones,Audio,4,129,516,West
+ORD-0183,2026-05-15,Mechanical Keyboard,Accessories,4,89,356,West
+ORD-0184,2026-05-15,Webcam,Electronics,3,79,237,North
+ORD-0185,2026-05-16,Mechanical Keyboard,Accessories,3,89,267,East
+ORD-0186,2026-05-18,Headphones,Audio,4,129,516,South
+ORD-0187,2026-05-18,Mechanical Keyboard,Accessories,1,89,89,East
+ORD-0188,2026-05-18,Mechanical Keyboard,Accessories,2,89,178,North
+ORD-0189,2026-05-18,USB-C Hub,Accessories,3,59,177,North
+ORD-0190,2026-05-19,Laptop Stand,Accessories,1,39,39,East
+ORD-0191,2026-05-19,Mechanical Keyboard,Accessories,4,89,356,West
+ORD-0192,2026-05-20,Laptop Stand,Accessories,4,39,156,South
+ORD-0193,2026-05-21,Headphones,Audio,2,129,258,West
+ORD-0194,2026-05-22,Webcam,Electronics,3,79,237,North
+ORD-0195,2026-05-23,USB-C Hub,Accessories,3,59,177,West
+ORD-0196,2026-05-24,Webcam,Electronics,4,79,316,East
+ORD-0197,2026-05-25,Webcam,Electronics,1,79,79,South
+ORD-0198,2026-05-26,Laptop Stand,Accessories,2,39,78,East
+ORD-0199,2026-05-28,Desk Lamp,Office,3,45,135,West
+ORD-0200,2026-05-28,USB-C Hub,Accessories,4,59,236,East
+ORD-0201,2026-06-02,Headphones,Audio,1,129,129,East
+ORD-0202,2026-06-02,Mechanical Keyboard,Accessories,4,89,356,East
+ORD-0203,2026-06-03,Webcam,Electronics,1,79,79,South
+ORD-0204,2026-06-03,Webcam,Electronics,4,79,316,West
+ORD-0205,2026-06-04,Bluetooth Speaker,Audio,4,69,276,West
+ORD-0206,2026-06-05,Monitor,Electronics,1,249,249,East
+ORD-0207,2026-06-07,Webcam,Electronics,1,79,79,East
+ORD-0208,2026-06-09,USB-C Hub,Accessories,3,59,177,East
+ORD-0209,2026-06-11,Laptop Stand,Accessories,3,39,117,West
+ORD-0210,2026-06-11,Mechanical Keyboard,Accessories,4,89,356,East
+ORD-0211,2026-06-11,USB-C Hub,Accessories,3,59,177,North
+ORD-0212,2026-06-12,Headphones,Audio,3,129,387,East
+ORD-0213,2026-06-12,USB-C Hub,Accessories,4,59,236,East
+ORD-0214,2026-06-13,Headphones,Audio,4,129,516,South
+ORD-0215,2026-06-14,Bluetooth Speaker,Audio,3,69,207,West
+ORD-0216,2026-06-14,Desk Lamp,Office,1,45,45,North
+ORD-0217,2026-06-14,Headphones,Audio,4,129,516,North
+ORD-0218,2026-06-14,Laptop Stand,Accessories,2,39,78,South
+ORD-0219,2026-06-14,Monitor,Electronics,3,249,747,West
+ORD-0220,2026-06-15,Desk Lamp,Office,2,45,90,South
+ORD-0221,2026-06-15,Headphones,Audio,1,129,129,South
+ORD-0222,2026-06-15,Laptop Stand,Accessories,1,39,39,North
+ORD-0223,2026-06-15,Monitor,Electronics,3,249,747,West
+ORD-0224,2026-06-15,Webcam,Electronics,4,79,316,East
+ORD-0225,2026-06-16,Webcam,Electronics,2,79,158,East
+ORD-0226,2026-06-16,Webcam,Electronics,2,79,158,West
+ORD-0227,2026-06-18,Mechanical Keyboard,Accessories,1,89,89,West
+ORD-0228,2026-06-19,Bluetooth Speaker,Audio,2,69,138,West
+ORD-0229,2026-06-19,Desk Lamp,Office,2,45,90,West
+ORD-0230,2026-06-20,Mechanical Keyboard,Accessories,3,89,267,West
+ORD-0231,2026-06-21,Webcam,Electronics,2,79,158,East
+ORD-0232,2026-06-23,Laptop Stand,Accessories,2,39,78,South
+ORD-0233,2026-06-24,Bluetooth Speaker,Audio,3,69,207,East
+ORD-0234,2026-06-25,Desk Lamp,Office,1,45,45,East
+ORD-0235,2026-06-27,Mechanical Keyboard,Accessories,4,89,356,North
+ORD-0236,2026-06-28,Bluetooth Speaker,Audio,4,69,276,South
+ORD-0237,2026-06-28,Desk Lamp,Office,4,45,180,North
+ORD-0238,2026-06-28,Laptop Stand,Accessories,4,39,156,North
+ORD-0239,2026-06-28,USB-C Hub,Accessories,2,59,118,North
+ORD-0240,2026-06-28,Webcam,Electronics,3,79,237,West
