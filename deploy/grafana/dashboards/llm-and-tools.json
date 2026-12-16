@@ -296,7 +296,7 @@
             "uid": "agentplane-prometheus"
           },
           "editorMode": "code",
-          "expr": "πsum(increase(agentplane_llm_tokens[5m]))",
+          "expr": "sum(increase(agentplane_llm_tokens[5m]))",
           "legendFormat": "Tokens Consumed",
           "range": true,
           "refId": "A"
