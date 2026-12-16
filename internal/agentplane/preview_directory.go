@@ -12,7 +12,10 @@ import (
 // This runs inside a read-only workspace helper, never on the API host.
 const previewDirectoryScript = `import os, pathlib, sys
 root = pathlib.Path(sys.argv[1]).resolve()
-ignored = {"node_modules", ".git", ".venv", "venv", "__pycache__"}
+ignored = {
+    "node_modules", ".git", ".venv", "venv", "__pycache__",
+    ".local", ".cache", "site-packages", "dist-packages",
+}
 
 def valid_html(file):
     return not file.is_symlink() and file.is_file()
