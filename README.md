@@ -8,6 +8,12 @@ Instead of building a separate agent for every use case, AgentPlane provides a c
 
 > **Status:** Portfolio-grade MVP. Designed for controlled local development and trusted workloads; not a production security boundary for hostile multi-tenant workloads.
 
+## Demo
+
+Portfolio generation, CSV analysis, sandbox controls, concurrent tasks, cancellation and observability.
+
+https://github.com/user-attachments/assets/d33efea2-82b6-4ab5-ad71-1ae6a7970ada
+
 ## Features
 
 - **Agent workspace:** Dark React UI for task submission, uploads, concurrent task monitoring, cancellation, instructions, artifacts, previews and infrastructure links, with a server-side authenticated proxy.
