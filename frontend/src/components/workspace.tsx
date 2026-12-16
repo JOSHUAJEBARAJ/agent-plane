@@ -557,7 +557,7 @@ function Preview({ task }: { task: TaskRecord }) {
           </h2>
           <p>
             {task.state?.status === "COMPLETED"
-              ? "Start a static website preview from this task’s workspace. Your agent should create an index.html file at the workspace root."
+              ? "Start a static website preview. AgentPlane finds index.html at the workspace root or inside a project folder automatically."
               : "Website previews become available after the task completes successfully."}
           </p>
           <Button

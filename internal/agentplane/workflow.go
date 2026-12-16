@@ -298,7 +298,7 @@ func AgentWorkflow(
 	}
 
 	maxIterations := 10
-	maxTokens := 100000
+	maxTokens := 200000
 
 	for i := 0; i < maxIterations; i++ {
 		state.Iteration = i + 1

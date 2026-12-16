@@ -539,6 +539,10 @@ func (s *SandboxManager) CreatePreviewContainer(
 	if err != nil {
 		return "", err
 	}
+	directory, err := s.FindPreviewDirectory(ctx, workspaceName)
+	if err != nil {
+		return "", err
+	}
 
 	resp, err := s.docker.ContainerCreate(
 		ctx,
@@ -547,12 +551,14 @@ func (s *SandboxManager) CreatePreviewContainer(
 			Name:  GetPreviewName(workspaceName),
 			Config: &container.Config{
 				Labels: map[string]string{
-					"agentplane.managed": "true",
-					"agentplane.type":    "preview",
+					"agentplane.managed":      "true",
+					"agentplane.type":         "preview",
+					"agentplane.preview-root": "auto-v1",
 				},
 				Cmd: []string{
 					"python", "-m", "http.server",
 					"8080", "--bind", "0.0.0.0",
+					"--directory", directory,
 				},
 				WorkingDir: "/workspace",
 				ExposedPorts: network.PortSet{
@@ -605,6 +611,19 @@ func (s *SandboxManager) StartPreview(
 		return "", err
 	}
 	// check whether its created or not
+	// Replace previews created before automatic document-root selection.
+	if containerID != "" {
+		info, err := s.docker.ContainerInspect(ctx, containerID, client.ContainerInspectOptions{})
+		if err != nil {
+			return "", err
+		}
+		if info.Container.Config.Labels["agentplane.preview-root"] != "auto-v1" {
+			if err := s.RemoveSandbox(ctx, containerID); err != nil {
+				return "", err
+			}
+			containerID, running = "", false
+		}
+	}
 	created := false
 	if containerID == "" {
 		containerID, err = s.CreatePreviewContainer(

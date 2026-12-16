@@ -611,6 +611,11 @@ func (api *APIServer) HandleStartPreview(
 	)
 	if err != nil {
 		log.Printf("Failed to start preview: %v", err)
+		var contentError *previewContentError
+		if errors.As(err, &contentError) {
+			http.Error(w, contentError.Error(), http.StatusUnprocessableEntity)
+			return
+		}
 		http.Error(w, "Failed to start preview", 500)
 		return
 	}
